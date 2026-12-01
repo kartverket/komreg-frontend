@@ -1,5 +1,5 @@
 {
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", ":enableVulnerabilityAlerts"],
   "timezone": "Europe/Oslo",
   "schedule": ["* 0-8 * * 1"],
   "prConcurrentLimit": 10,
