@@ -3,6 +3,7 @@ import {
   formatMatrikkelnummer,
   type MatrikkelenhetDraft,
   type NyttMatrikkelnummerInput,
+  sammenlignMatrikkelenheter,
   type TeigDraft,
 } from "@/domain/regulering";
 import type { Vegvalgstate } from "@/hooks/useVegvalg";
@@ -86,7 +87,7 @@ export function GrensejusteringSkjema({
               </Table.Row>
             </Table.Head>
             <Table.Body>
-              {matrikkelenheter.map((item) => {
+              {[...matrikkelenheter].sort(sammenlignMatrikkelenheter).map((item) => {
                 const nokkel = formatMatrikkelnummer(item);
                 const input = nyeNumre.get(nokkel);
                 return (

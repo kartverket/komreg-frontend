@@ -131,6 +131,14 @@ export function medHeleGardsnummer(
   return result;
 }
 
+export function sammenlignMatrikkelenheter(a: MatrikkelenhetDraft, b: MatrikkelenhetDraft): number {
+  return (
+    Number(a.kommunenummer) - Number(b.kommunenummer) ||
+    a.gardsnummer - b.gardsnummer ||
+    (a.bruksnummer ?? -1) - (b.bruksnummer ?? -1)
+  );
+}
+
 export function formatMatrikkelnummer(matrikkelenhet: MatrikkelenhetDraft): string {
   const { kommunenummer, gardsnummer, bruksnummer } = matrikkelenhet;
   if (bruksnummer === null) return `${kommunenummer}-${gardsnummer} (hele gårdsnummeret)`;
