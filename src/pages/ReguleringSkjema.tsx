@@ -10,6 +10,7 @@ import {
 import {
   finnOpptattMatrikkelnummer,
   gardsnummerNokkel,
+  sammenlignMatrikkelenheter,
   matrikkelnumreITilKommune,
   medHeleGardsnummer,
   medNyeMatrikkelnumre,
@@ -65,7 +66,9 @@ export function ReguleringSkjema({
     },
   );
   const { vegadresser } = vegvalg;
-  const gardsnumre = [...new Set(valgteEnheter.map(gardsnummerNokkel))];
+  const gardsnumre = [
+    ...new Set([...valgteEnheter].sort(sammenlignMatrikkelenheter).map(gardsnummerNokkel)),
+  ];
   const [heleGardsnummer, setHeleGardsnummer] = useState<ReadonlySet<string>>(new Set());
   const [nyeNumre, setNyeNumre] = useState<ReadonlyMap<string, NyttMatrikkelnummerInput>>(
     startverdier?.nyeNumre ?? new Map(),
