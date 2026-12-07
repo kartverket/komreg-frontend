@@ -5,24 +5,24 @@
   "type": "module",
   "dependencies": {
     "@kv-designsystem/react": "1.0.0-alpha.7",
-    "@navikt/aksel-icons": "8.23.2",
-    "@tanstack/react-router": "1.170.46",
+    "@navikt/aksel-icons": "8.24.0",
+    "@tanstack/react-router": "1.171.0",
     "ol": "10.11.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "8.1.4",
+    "@babel/core": "8.1.5",
     "@kv-designsystem/theme": "1.0.0-alpha.5",
     "@rolldown/plugin-babel": "0.3.2",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.13",
+    "@testing-library/user-event": "14.6.14",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "babel-plugin-react-compiler": "1.0.0",
     "jsdom": "31.0.1",
     "typescript": "7.0.2",
@@ -31,7 +31,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.23.0",
+      "version": "12.26.0",
       "onFail": "download"
     }
   }
