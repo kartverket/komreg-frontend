@@ -1251,11 +1251,6 @@ export interface components {
          *     ID-en tildeles når specen lagres. Ukjente felter er en feil (`InvalidShape`). Se `docs/reform-format.md`.
          */
         ReformSpec: {
-            /**
-             * @description Versjonen av formatet. Valgfri, standard `1`. Svar fra API-et har alltid med feltet.
-             * @default 1
-             */
-            format: number;
             /** @description Navnet på reformen. */
             navn: string;
             /**
