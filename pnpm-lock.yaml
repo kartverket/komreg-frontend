@@ -200,6 +200,9 @@ importers:
       '@tanstack/react-router':
         specifier: 1.171.0
         version: 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@turf/union':
+        specifier: 7.5.1
+        version: 7.5.1
       ol:
         specifier: 10.11.0
         version: 10.11.0
@@ -933,9 +936,6 @@ packages:
       vite:
         optional: true
 
-  '@rolldown/pluginutils@1.0.1':
-    resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
-
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
@@ -1059,6 +1059,15 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@turf/helpers@7.5.1':
+    resolution: {integrity: sha512-tPEbYTnpOqiu+jjjawSX5h36E4GDtXh+Ip2e/OeAf9PDnBt058nB2f2jl5hjEqNSQPU/GmL4asFXWZOx2FD9AA==}
+
+  '@turf/meta@7.5.1':
+    resolution: {integrity: sha512-yx99toFmfcnE8QR6hPHY5PD8h2dPjZnljbWSxqPqeH/lB3lyGPVDtMLCxAkVk2j0nhktPJkszQinti5T6A2fMg==}
+
+  '@turf/union@7.5.1':
+    resolution: {integrity: sha512-hiM9nP7wWtl8z1qQGtVUQzxi/ZJsA5auhdo6Ddx2IQUwm4Okbx00ILNH9KQjCtMD6T96wdylPnxpuRMcVpjcgA==}
+
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
@@ -1079,6 +1088,9 @@ packages:
 
   '@types/gensync@1.0.5':
     resolution: {integrity: sha512-MbsRCT7mTikHwKZ0X+LVUTLRrZZRLipTuXEO9qOYO+zmjMVk81axyClMROf6uoPD9MRVu46bx8zoR0Ad9q3NAg==}
+
+  '@types/geojson@7946.0.16':
+    resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
   '@types/jsesc@2.5.1':
     resolution: {integrity: sha512-9VN+6yxLOPLOav+7PwjZbxiID2bVaeq0ED4qSQmdQTdjnXJSaCVKTR58t15oqH1H5t8Ng2ZX1SabJVoN9Q34bw==}
@@ -1474,6 +1486,9 @@ packages:
   bcp-47@2.1.2:
     resolution: {integrity: sha512-wsv86UuNFuPnVieKLyECTT+CP1WSAHeoIg5P3xu2kA9Z+7fVPoKt7dxzSeEhtJel0AI+NW3fIW3KtTKQKUCngg==}
 
+  bignumber.js@9.3.1:
+    resolution: {integrity: sha512-Ko0uX15oIUS7wJ3Rb30Fs6SkVbLmPBAKdlm7q9+ak9bbIeFf0MwuBsQV6z7+X768/cHsfg+WlysDWJcmthjsjQ==}
+
   browserslist@4.29.0:
     resolution: {integrity: sha512-3GSvyjvDI4Dur1Meg2BekJquu5uF+9R9a1+5M1Mde192eZoXbeXjzgOsgqPS2V8D5wrrip0gR5Hf/GhWQ9ZzaA==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -1815,6 +1830,9 @@ packages:
     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
     engines: {node: '>=14.19.0'}
 
+  polyclip-ts@0.16.8:
+    resolution: {integrity: sha512-JPtKbDRuPEuAjuTdhR62Gph7Is2BS1Szx69CFOO3g71lpJDFo78k4tFyi+qFOMVPePEzdSKkpGU3NBXPHHjvKQ==}
+
   postcss@8.5.33:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
     engines: {node: ^10 || ^12 || >=14}
@@ -1896,6 +1914,9 @@ packages:
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
+
+  splaytree-ts@1.0.2:
+    resolution: {integrity: sha512-0kGecIZNIReCSiznK3uheYB8sbstLjCZLiwcQwbmLhgHJj2gz6OnSPkVzJQCMnmEz1BQ4gPK59ylhBoEWOhGNA==}
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
@@ -2637,8 +2658,6 @@ snapshots:
       '@babel/runtime': 7.29.7
       vite: 8.4.0(@types/node@24.19.4)
 
-  '@rolldown/pluginutils@1.0.1': {}
-
   '@rolldown/pluginutils@1.1.1': {}
 
   '@tanstack/history@1.162.5': {}
@@ -2737,6 +2756,25 @@ snapshots:
   '@tsrs/win32-x64@7.1.0-beta.tsrs7':
     optional: true
 
+  '@turf/helpers@7.5.1':
+    dependencies:
+      '@types/geojson': 7946.0.16
+      tslib: 2.9.1
+
+  '@turf/meta@7.5.1':
+    dependencies:
+      '@turf/helpers': 7.5.1
+      '@types/geojson': 7946.0.16
+      tslib: 2.9.1
+
+  '@turf/union@7.5.1':
+    dependencies:
+      '@turf/helpers': 7.5.1
+      '@turf/meta': 7.5.1
+      '@types/geojson': 7946.0.16
+      polyclip-ts: 0.16.8
+      tslib: 2.9.1
+
   '@tybys/wasm-util@0.10.5':
     dependencies:
       tslib: 2.9.1
@@ -2756,6 +2794,8 @@ snapshots:
   '@types/estree@1.0.9': {}
 
   '@types/gensync@1.0.5': {}
+
+  '@types/geojson@7946.0.16': {}
 
   '@types/jsesc@2.5.1': {}
 
@@ -3015,6 +3055,8 @@ snapshots:
       is-alphabetical: 2.0.1
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
+
+  bignumber.js@9.3.1: {}
 
   browserslist@4.29.0:
     dependencies:
@@ -3310,6 +3352,11 @@ snapshots:
 
   pngjs@7.0.0: {}
 
+  polyclip-ts@0.16.8:
+    dependencies:
+      bignumber.js: 9.3.1
+      splaytree-ts: 1.0.2
+
   postcss@8.5.33:
     dependencies:
       nanoid: 3.3.20
@@ -3357,7 +3404,7 @@ snapshots:
   rolldown@1.2.10:
     dependencies:
       '@oxc-project/types': 0.151.0
-      '@rolldown/pluginutils': 1.0.1
+      '@rolldown/pluginutils': 1.1.1
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.2.10
       '@rolldown/binding-android-arm64': 1.2.10
@@ -3378,7 +3425,7 @@ snapshots:
   rolldown@1.3.3:
     dependencies:
       '@oxc-project/types': 0.159.0
-      '@rolldown/pluginutils': 1.0.1
+      '@rolldown/pluginutils': 1.1.1
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.3.3
       '@rolldown/binding-android-arm64': 1.3.3
@@ -3416,6 +3463,8 @@ snapshots:
       totalist: 3.0.1
 
   source-map-js@1.2.2: {}
+
+  splaytree-ts@1.0.2: {}
 
   std-env@4.3.0: {}
 

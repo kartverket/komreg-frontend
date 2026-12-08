@@ -6,6 +6,7 @@ import { Toolbar } from "@/components/Toolbar/Toolbar";
 import { Map as OlMap } from "@/components/Map/_Map";
 import { MapSearch } from "@/components/Toolbar/MapSearch";
 import { MapDrawing } from "@/components/Map/Drawing";
+import { TransferAreaExport } from "@/components/Map/TransferAreaExport";
 import { MatrikkelenhetSelector } from "@/components/MatrikkelenhetSelector/MatrikkelenhetSelector";
 import { GrunnkretsSelector } from "@/components/GrunnkretsSelector/GrunnkretsSelector";
 import { useState } from "react";
@@ -50,28 +51,29 @@ export function MapPage() {
           <MapSearch />
           <MapLayerSelect />
         </Toolbar>
-      </OlMap>
-      <div className="map-panel">
-        <div className="map-actions">
-          {selectedCount ? (
-            <Button asChild variant="primary" data-size="sm">
-              <RouterLink to="/reguleringer/ny">
-                Opprett grensejustering ({selectedCount})
+        <div className="map-panel">
+          <div className="map-actions">
+            <TransferAreaExport />
+            {selectedCount ? (
+              <Button asChild variant="primary" data-size="sm">
+                <RouterLink to="/reguleringer/ny">
+                  Opprett grensejustering ({selectedCount})
+                </RouterLink>
+              </Button>
+            ) : (
+              <Button variant="primary" data-size="sm" disabled>
+                Opprett grensejustering (0)
+              </Button>
+            )}
+            <Button asChild variant="secondary" data-size="sm">
+              <RouterLink to="/">
+                <ArrowLeftIcon aria-hidden />
+                Forsiden
               </RouterLink>
             </Button>
-          ) : (
-            <Button variant="primary" data-size="sm" disabled>
-              Opprett grensejustering (0)
-            </Button>
-          )}
-          <Button asChild variant="secondary" data-size="sm">
-            <RouterLink to="/">
-              <ArrowLeftIcon aria-hidden />
-              Forsiden
-            </RouterLink>
-          </Button>
+          </div>
         </div>
-      </div>
+      </OlMap>
     </div>
   );
 }
