@@ -100,7 +100,7 @@ export function tilReformSpec({
   dato,
   grensejusteringer,
 }: OpprettReguleringRequest): ReformSpec {
-  return { format: 1, navn, ikrafttredelse: dato, operasjoner: grensejusteringer.map(tilAdjust) };
+  return { navn, ikrafttredelse: dato, operasjoner: grensejusteringer.map(tilAdjust) };
 }
 
 const STOTTEDE_KINDS: Kind[] = [
