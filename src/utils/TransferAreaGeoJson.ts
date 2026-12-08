@@ -1,6 +1,10 @@
 import union from "@turf/union";
 import Feature from "ol/Feature";
-import GeoJSON, { type GeoJSONMultiPolygon, type GeoJSONPolygon } from "ol/format/GeoJSON";
+import GeoJSON, {
+  type GeoJSONFeature,
+  type GeoJSONMultiPolygon,
+  type GeoJSONPolygon,
+} from "ol/format/GeoJSON";
 import Polygon from "ol/geom/Polygon";
 import type { Matrikkelenhet } from "@/types/Matrikkelenhet";
 import type { Teig } from "@/types/TeigResponse";
@@ -18,6 +22,12 @@ export function getSelectedTeiger(matrikkelenheter: Iterable<Matrikkelenhet>): T
 }
 
 export function serializeTransferArea(matrikkelenheter: Iterable<Matrikkelenhet>): string {
+  return JSON.stringify(createTransferAreaFeature(matrikkelenheter));
+}
+
+export function createTransferAreaFeature(
+  matrikkelenheter: Iterable<Matrikkelenhet>,
+): GeoJSONFeature {
   const teiger = getSelectedTeiger(matrikkelenheter);
   if (teiger.length === 0) {
     throw new Error("Cannot export a transfer area without selected teiger");
@@ -27,19 +37,35 @@ export function serializeTransferArea(matrikkelenheter: Iterable<Matrikkelenhet>
     teiger.map((teig) => new Feature(new Polygon(teig.geometry.coordinates))),
     { dataProjection: "EPSG:4326", featureProjection: "EPSG:32633" },
   ).features;
-  const polygonFeatures = geoJsonFeatures.filter((feature) => feature.geometry?.type === "Polygon");
+  const polygonFeatures = geoJsonFeatures.filter(
+    (feature): feature is GeoJSONFeature & { geometry: GeoJSONPolygon } =>
+      feature.geometry?.type === "Polygon",
+  );
   if (polygonFeatures.length !== geoJsonFeatures.length) {
     throw new Error("A selected teig did not have Polygon geometry");
   }
 
-  const dissolved = union({ type: "FeatureCollection", features: polygonFeatures });
-  if (!dissolved) {
+  const [firstPolygon, ...remainingPolygons] = polygonFeatures;
+  if (!firstPolygon) {
     throw new Error("Could not dissolve selected teiger");
   }
-  return JSON.stringify({
+
+  let dissolved: GeoJSONFeature & { geometry: AreaGeometry } = firstPolygon;
+  for (const polygon of remainingPolygons) {
+    const merged = union({
+      type: "FeatureCollection",
+      features: [dissolved, polygon],
+    });
+    if (!merged) {
+      throw new Error("Could not dissolve selected teiger");
+    }
+    dissolved = merged;
+  }
+
+  return {
     ...dissolved,
     geometry: removeInteriorRings(dissolved.geometry),
-  });
+  };
 }
 
 function removeInteriorRings(geometry: AreaGeometry): AreaGeometry {

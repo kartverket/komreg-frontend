@@ -48,10 +48,9 @@ describe("TransferAreaExport", () => {
   });
 
   it("requires a current map preview before download and invalidates it when selection changes", async () => {
-    useMatrikkelenheter.getState().addMatrikkelenhet(
-      "0301/1/1",
-      matrikkelenhet("0301/1/1", teig(1, 0)),
-    );
+    useMatrikkelenheter
+      .getState()
+      .addMatrikkelenhet("0301/1/1", matrikkelenhet("0301/1/1", teig(1, 0)));
     let map: OlMapType | undefined;
     const onMap = (instance: OlMapType) => {
       map = instance;
@@ -73,19 +72,22 @@ describe("TransferAreaExport", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Last ned GeoJSON" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Last ned shapefil (.zip)" })).toBeEnabled();
       expect(map?.getLayers().getLength()).toBe(1);
     });
 
-    useMatrikkelenheter.getState().addMatrikkelenhet(
-      "0301/1/2",
-      matrikkelenhet("0301/1/2", teig(2, 20)),
-    );
+    useMatrikkelenheter
+      .getState()
+      .addMatrikkelenhet("0301/1/2", matrikkelenhet("0301/1/2", teig(2, 20)));
 
     await waitFor(() => {
       expect(
         screen.getByRole("button", { name: "Forhåndsvis flytteområde (2 teiger)" }),
       ).toBeEnabled();
       expect(screen.queryByRole("button", { name: "Last ned GeoJSON" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Last ned shapefil (.zip)" }),
+      ).not.toBeInTheDocument();
       expect(map?.getLayers().getLength()).toBe(0);
     });
   });
