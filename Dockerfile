@@ -1,4 +1,4 @@
-FROM dhi.io/caddy:2.11.9-debian13@sha256:ff8686142942093761eb53e2997bbec3145a693c599cc63f43f56c312b29948d
+FROM dhi.io/caddy:2.11.9-debian13@sha256:d67b7562a326376821719201de02f46bcc900f890be22c179c3cef8cbb1d2699
 
 COPY dist /srv
 COPY build-config/caddy/Caddyfile /etc/caddy/Caddyfile
