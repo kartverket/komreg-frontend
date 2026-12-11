@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Heading, Link, Paragraph, Table, Button, Flex } from "@kv-designsystem/react";
+import { Heading, Link, Paragraph, Table, Button, Flex, Alert } from "@kv-designsystem/react";
 import { Link as RouterLink } from "@tanstack/react-router";
 import { listReguleringer } from "@/api/reguleringer";
 import type { ReguleringSummary } from "@/domain/regulering";
@@ -33,7 +33,7 @@ export function Reguleringer() {
         throw new Error("Kunne ikke starte kjøring", { cause: response });
       }
     } catch (e) {
-      console.error(e);
+      setError(e instanceof Error ? e.message : "Kunne ikke starte kjøring");
     }
   }
 
@@ -43,9 +43,9 @@ export function Reguleringer() {
         Reguleringer
       </Heading>
       {error && (
-        <Paragraph className="form-error" role="alert">
-          {error}
-        </Paragraph>
+        <Alert data-color="danger" role="alert">
+          <Paragraph className="form-error">{error}</Paragraph>
+        </Alert>
       )}
       {!error && items === null && <Paragraph>Henter reguleringer…</Paragraph>}
       {!error && items?.length === 0 && (
