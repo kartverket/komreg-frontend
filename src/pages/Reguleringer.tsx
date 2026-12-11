@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { Heading, Link, Paragraph, Table, Button } from "@kv-designsystem/react";
-import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
+import { Heading, Link, Paragraph, Table, Button, Flex } from "@kv-designsystem/react";
+import { Link as RouterLink } from "@tanstack/react-router";
 import { listReguleringer } from "@/api/reguleringer";
 import type { ReguleringSummary } from "@/domain/regulering";
 
 export function Reguleringer() {
-  const navigate = useNavigate();
   const [items, setItems] = useState<ReguleringSummary[] | null>(null);
   const [error, setError] = useState("");
 
@@ -24,6 +23,19 @@ export function Reguleringer() {
       active = false;
     };
   }, []);
+
+  async function handleStartKjoring(id: string) {
+    try {
+      const response = await fetch(`/api/regulering/api/reform/${id}/run`, {
+        method: "POST",
+      });
+      if (!response.ok) {
+        throw new Error("Kunne ikke starte kjøring", { cause: response });
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
 
   return (
     <>
@@ -51,17 +63,7 @@ export function Reguleringer() {
             </Table.Head>
             <Table.Body>
               {items.map((item) => (
-                <Table.Row
-                  className="regulering-table-row"
-                  key={item.id}
-                  onClick={(event) => {
-                    if (event.target instanceof Element && event.target.closest("a")) return;
-                    void navigate({
-                      to: "/reguleringer/$reguleringId",
-                      params: { reguleringId: String(item.id) },
-                    });
-                  }}
-                >
+                <Table.Row className="regulering-table-row" key={item.id}>
                   <Table.Cell>
                     <Link asChild>
                       <RouterLink
@@ -75,9 +77,14 @@ export function Reguleringer() {
                   </Table.Cell>
                   <Table.Cell>{item.ikrafttredelse}</Table.Cell>
                   <Table.Cell>
-                    <Button asChild variant="secondary">
-                      <a href={`/api/regulering/api/reguleringer/${item.id}`}>Last ned</a>
-                    </Button>
+                    <Flex>
+                      <Button asChild variant="secondary">
+                        <a href={`/api/regulering/api/reguleringer/${item.id}`}>Last ned</a>
+                      </Button>
+                      <Button onClick={() => handleStartKjoring(item.id.toString())}>
+                        Start kjøring
+                      </Button>
+                    </Flex>
                   </Table.Cell>
                 </Table.Row>
               ))}
