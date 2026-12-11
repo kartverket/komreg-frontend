@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { Heading, Link, Paragraph, Table, Button } from "@kv-designsystem/react";
-import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
-import { listReguleringer } from "@/api/reguleringer";
+import { Heading, Link, Paragraph, Table, Button, Flex, Alert } from "@kv-designsystem/react";
+import { Link as RouterLink } from "@tanstack/react-router";
+import { listReguleringer, startKjoring } from "@/api/reguleringer";
 import type { ReguleringSummary } from "@/domain/regulering";
 
 export function Reguleringer() {
-  const navigate = useNavigate();
   const [items, setItems] = useState<ReguleringSummary[] | null>(null);
   const [error, setError] = useState("");
 
@@ -25,15 +24,24 @@ export function Reguleringer() {
     };
   }, []);
 
+  async function handleStartKjoring(id: string) {
+    if (!confirm("Er du sikker på at du vil starte kjøring?")) return;
+    try {
+      await startKjoring(Number(id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Kunne ikke starte kjøring");
+    }
+  }
+
   return (
     <>
       <Heading level={1} data-size="lg">
         Reguleringer
       </Heading>
       {error && (
-        <Paragraph className="form-error" role="alert">
-          {error}
-        </Paragraph>
+        <Alert data-color="danger" role="alert">
+          <Paragraph className="form-error">{error}</Paragraph>
+        </Alert>
       )}
       {!error && items === null && <Paragraph>Henter reguleringer…</Paragraph>}
       {!error && items?.length === 0 && (
@@ -51,17 +59,7 @@ export function Reguleringer() {
             </Table.Head>
             <Table.Body>
               {items.map((item) => (
-                <Table.Row
-                  className="regulering-table-row"
-                  key={item.id}
-                  onClick={(event) => {
-                    if (event.target instanceof Element && event.target.closest("a")) return;
-                    void navigate({
-                      to: "/reguleringer/$reguleringId",
-                      params: { reguleringId: String(item.id) },
-                    });
-                  }}
-                >
+                <Table.Row className="regulering-table-row" key={item.id}>
                   <Table.Cell>
                     <Link asChild>
                       <RouterLink
@@ -75,9 +73,14 @@ export function Reguleringer() {
                   </Table.Cell>
                   <Table.Cell>{item.ikrafttredelse}</Table.Cell>
                   <Table.Cell>
-                    <Button asChild variant="secondary">
-                      <a href={`/api/regulering/api/reguleringer/${item.id}`}>Last ned</a>
-                    </Button>
+                    <Flex>
+                      <Button asChild variant="secondary">
+                        <a href={`/api/regulering/api/reguleringer/${item.id}`}>Last ned</a>
+                      </Button>
+                      <Button onClick={() => handleStartKjoring(item.id.toString())}>
+                        Start kjøring
+                      </Button>
+                    </Flex>
                   </Table.Cell>
                 </Table.Row>
               ))}

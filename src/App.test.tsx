@@ -393,7 +393,7 @@ describe("App", () => {
     expect(screen.getByRole("columnheader", { name: "Ikrafttredelse" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Lagret regulering" })).toBeVisible();
 
-    await userEvent.click(screen.getByRole("cell", { name: "2026-10-21" }));
+    await userEvent.click(screen.getByRole("link", { name: "Lagret regulering" }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "Lagret regulering" }),
     ).toBeVisible();
