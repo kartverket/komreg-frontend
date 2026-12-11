@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Heading, Link, Paragraph, Table, Button, Flex, Alert } from "@kv-designsystem/react";
 import { Link as RouterLink } from "@tanstack/react-router";
-import { listReguleringer } from "@/api/reguleringer";
+import { listReguleringer, startKjoring } from "@/api/reguleringer";
 import type { ReguleringSummary } from "@/domain/regulering";
 
 export function Reguleringer() {
@@ -25,13 +25,9 @@ export function Reguleringer() {
   }, []);
 
   async function handleStartKjoring(id: string) {
+    if (!confirm("Er du sikker på at du vil starte kjøring?")) return;
     try {
-      const response = await fetch(`/api/regulering/api/reform/${id}/run`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        throw new Error("Kunne ikke starte kjøring", { cause: response });
-      }
+      await startKjoring(Number(id));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kunne ikke starte kjøring");
     }

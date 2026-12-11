@@ -114,3 +114,12 @@ export async function getRegulering(id: number): Promise<ReguleringDetail> {
   );
   return { ...regulering, grensejusteringer };
 }
+
+export async function startKjoring(id: number): Promise<void> {
+  const response = await fetch(`/api/regulering/api/reform/${id}/run`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new Error("Kunne ikke starte kjøring", { cause: response });
+  }
+}
