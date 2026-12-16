@@ -26,6 +26,7 @@ export function Reguleringer() {
 
   async function handleStartKjoring(id: string) {
     if (!confirm("Er du sikker på at du vil starte kjøring?")) return;
+    setError("");
     try {
       await startKjoring(Number(id));
     } catch (e) {
