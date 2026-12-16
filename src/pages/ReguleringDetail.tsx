@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Button, Heading, Paragraph, Table, Textfield } from "@kv-designsystem/react";
+import { Alert, Button, Heading, Paragraph, Table, Textfield } from "@kv-designsystem/react";
 import { Link as RouterLink, useParams } from "@tanstack/react-router";
-import { updateRegulering } from "@/api/reguleringer";
+import { startKjoring, updateRegulering } from "@/api/reguleringer";
 import { BackButton } from "@/components/BackButton/BackButton";
 import {
   formatMatrikkelnummer,
@@ -186,23 +186,31 @@ function Grensejustering({
 
 export function ReguleringDetail() {
   const { reguleringId } = useParams({ strict: false });
-  const { id, regulering, error, setRegulering } = useRegulering(reguleringId);
+  const { id, regulering, error: reguleringError, setRegulering } = useRegulering(reguleringId);
+  const [kjoringError, setKjoringError] = useState("");
 
+  function handleStartKjoring() {
+    if (!confirm("Er du sikker på at du vil starte kjøring?")) return;
+    setKjoringError("");
+    startKjoring(Number(id)).catch((e) => {
+      setKjoringError(e instanceof Error ? e.message : "Kunne ikke starte kjøring");
+    });
+  }
   return (
     <>
       <BackButton to="/reguleringer">Tilbake til reguleringer</BackButton>
-      {error ? (
-        <Paragraph className="form-error" role="alert">
-          {error}
-        </Paragraph>
+      {reguleringError ? (
+        <ErrorAlert message={reguleringError} />
       ) : !regulering ? (
         <Paragraph>Henter regulering…</Paragraph>
       ) : (
         <>
+          {kjoringError && <ErrorAlert message={kjoringError} />}
           <Heading level={1} data-size="lg">
             {regulering.navn}
           </Heading>
           <Paragraph>Ikrafttredelse: {regulering.dato}</Paragraph>
+          <Button onClick={handleStartKjoring}>Start kjøring</Button>
           <ReguleringInfoSkjema regulering={regulering} onLagret={setRegulering} />
           {regulering.grensejusteringer.map((grensejustering, indeks) => (
             <Grensejustering
@@ -215,5 +223,13 @@ export function ReguleringDetail() {
         </>
       )}
     </>
+  );
+}
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert data-color="danger" role="alert">
+      <Paragraph className="form-error">{message}</Paragraph>
+    </Alert>
   );
 }
