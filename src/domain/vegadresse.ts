@@ -3,6 +3,8 @@ import type { Address } from "@/types/Address";
 export type Veg = {
   adressekode: number;
   adressenavn: string;
+  // Vegen finnes ikke i til kommune og opprettes av reguleringen.
+  ny?: true;
 };
 
 // Bokstav er "" når adressen ikke har bokstav, som i adresse-API-et.
@@ -133,6 +135,11 @@ export function finnVegMedSammeNavn(veg: Veg, kandidater: Veg[]): Veg | undefine
 
 const NUMMER = /^\d+$/;
 
+export function gyldigAdressekode(tekst: string): boolean {
+  const kode = tekst.trim();
+  return NUMMER.test(kode) && Number(kode) >= 1 && Number(kode) <= 99_998;
+}
+
 // Tom tekst beholder dagens husnummer. Tekst som ikke er et tall gir NaN, som
 // validerVegadresser avviser, slik som for matrikkelnumre. Bokstavene beholdes fra adressene.
 function lesNummer(tekst: string): number | undefined {
@@ -144,6 +151,8 @@ function lesNummer(tekst: string): number | undefined {
 export type Vegadressevalg = {
   // Nøkkel: vegNokkel. Hele vegen flyttes, så ingen veg i til kommune velges.
   heleVeger: ReadonlySet<string>;
+  // Nøkkel: vegNokkel. Adressekoden til en ny veg som opprettes i til kommune. Teksten er det brukeren har tastet inn.
+  nyeVeger: ReadonlyMap<string, string>;
   // Nøkkel: vegNokkel. Vegen gjelder alle adressene på vegen i fra kommune.
   veger: ReadonlyMap<string, Veg>;
   // Nøkkel: husnummerNokkel. Gir husnummeret en annen veg enn resten. null er ikke valgt ennå.
@@ -161,9 +170,14 @@ export function medNyeVegadresser(
       return { ...adresse, heleVegen: true, nyVeg: adresse.veg };
     }
     const nokkel = husnummerNokkel(adresse);
-    const nyVeg = valg.egneVeger.has(nokkel)
-      ? (valg.egneVeger.get(nokkel) ?? undefined)
-      : valg.veger.get(vegNokkel(adresse));
+    const nyAdressekode = valg.nyeVeger.get(vegNokkel(adresse));
+    const felles: Veg | undefined =
+      nyAdressekode === undefined
+        ? valg.veger.get(vegNokkel(adresse))
+        : gyldigAdressekode(nyAdressekode)
+          ? { adressekode: Number(nyAdressekode), adressenavn: adresse.veg.adressenavn, ny: true }
+          : undefined;
+    const nyVeg = valg.egneVeger.has(nokkel) ? (valg.egneVeger.get(nokkel) ?? undefined) : felles;
     const nyttNummer = lesNummer(valg.husnumre.get(nokkel) ?? "");
     const nyttHusnummer =
       nyttNummer === undefined ? undefined : { ...adresse.husnummer, nummer: nyttNummer };
@@ -189,6 +203,7 @@ export function lagVegadressevalg(vegadresser: VegadresseDraft[]): Vegadresseval
   const heleVeger = new Set<string>();
   const veger = new Map<string, Veg>();
   const egneVeger = new Map<string, Veg | null>();
+  const nyeVeger = new Map<string, string>();
   const husnumre = new Map<string, string>();
   for (const adresse of vegadresser) {
     if (adresse.heleVegen) {
@@ -196,7 +211,11 @@ export function lagVegadressevalg(vegadresser: VegadresseDraft[]): Vegadresseval
       continue;
     }
     const nokkel = husnummerNokkel(adresse);
-    if (adresse.nyVeg) {
+    if (adresse.nyVeg?.ny) {
+      const felles = nyeVeger.get(vegNokkel(adresse));
+      if (felles === undefined) nyeVeger.set(vegNokkel(adresse), String(adresse.nyVeg.adressekode));
+      else if (felles !== String(adresse.nyVeg.adressekode)) egneVeger.set(nokkel, adresse.nyVeg);
+    } else if (adresse.nyVeg) {
       const felles = veger.get(vegNokkel(adresse));
       if (!felles) veger.set(vegNokkel(adresse), adresse.nyVeg);
       else if (felles.adressekode !== adresse.nyVeg.adressekode) {
@@ -205,7 +224,7 @@ export function lagVegadressevalg(vegadresser: VegadresseDraft[]): Vegadresseval
     }
     if (adresse.nyttHusnummer) husnumre.set(nokkel, String(adresse.nyttHusnummer.nummer));
   }
-  return { heleVeger, veger, egneVeger, husnumre };
+  return { heleVeger, veger, nyeVeger, egneVeger, husnumre };
 }
 
 export function nyeAdressekoder(vegadresser: VegadresseDraft[]): number[] {
@@ -263,6 +282,13 @@ export function validerVegadresser(
   const utenVeg = vegadresser.find((adresse) => !adresse.nyVeg);
   if (utenVeg) return `Velg veg i til kommune for ${formatVegadresse(utenVeg)}`;
 
+  const ugyldigKode = vegadresser.find(
+    ({ nyVeg }) => nyVeg?.ny && !gyldigAdressekode(String(nyVeg.adressekode)),
+  );
+  if (ugyldigKode) {
+    return `Ny adressekode for ${formatVegadresse(ugyldigKode)} må være et tall mellom 1 og 99998`;
+  }
+
   const ugyldig = vegadresser.find(({ nyttHusnummer }) => {
     const nummer = nyttHusnummer?.nummer;
     return nummer !== undefined && !(Number.isInteger(nummer) && nummer > 0);
@@ -283,6 +309,12 @@ export function finnOpptattVegadresse(
   tilKommunenummer: string,
   eksisterende: EksisterendeVegadresse[],
 ): string | null {
+  const finnesFraFør = vegadresser.find(
+    ({ nyVeg }) => nyVeg?.ny && eksisterende.some((e) => e.adressekode === nyVeg.adressekode),
+  );
+  if (finnesFraFør?.nyVeg) {
+    return `Adressekoden ${finnesFraFør.nyVeg.adressekode} finnes allerede i ${tilKommunenummer}. Velg en ny adressekode.`;
+  }
   const opptatt = forsteKollisjon(vegadresser, eksisterende);
   if (!opptatt) return null;
   return `${formatVegadresse(opptatt)} får ${formatNyVegadresse(opptatt)}, som allerede finnes i ${tilKommunenummer}. Velg et annet husnummer.`;

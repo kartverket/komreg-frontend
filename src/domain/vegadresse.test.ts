@@ -104,10 +104,27 @@ describe("medNyeVegadresser", () => {
   const veger = new Map([["0301-1234", kirkevegen]]);
   const ingenValg = {
     heleVeger: new Set<string>(),
+    nyeVeger: new Map(),
     veger: new Map(),
     egneVeger: new Map(),
     husnumre: new Map(),
   };
+
+  it("gir adressene en ny veg med adressekoden som er tastet inn", () => {
+    const nyeVeger = new Map([["0301-1234", "51505"]]);
+    const [adresse] = medNyeVegadresser([vegadresse], { ...ingenValg, nyeVeger });
+    expect(adresse?.nyVeg).toEqual({
+      adressekode: 51_505,
+      adressenavn: vegadresse.veg.adressenavn,
+      ny: true,
+    });
+    expect(lagVegadressevalg([adresse!]).nyeVeger).toEqual(nyeVeger);
+  });
+
+  it("gir ingen veg før adressekoden til en ny veg er gyldig", () => {
+    const nyeVeger = new Map([["0301-1234", "abc"]]);
+    expect(medNyeVegadresser([vegadresse], { ...ingenValg, nyeVeger })[0]?.nyVeg).toBeUndefined();
+  });
 
   it("gir alle adressene på vegen den valgte vegen, og nytt nummer til alle bokstavene", () => {
     const medA = { ...vegadresse, husnummer: { nummer: 5, bokstav: "A" } };
