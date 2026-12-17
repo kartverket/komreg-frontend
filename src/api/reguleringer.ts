@@ -95,11 +95,14 @@ async function medVegnavn(
       vegadresser.flatMap(({ nyVeg }) => (nyVeg ? [nyVeg.adressekode] : [])),
     ),
   ]);
-  return vegadresser.map((adresse) => ({
-    ...adresse,
-    veg: medNavn(adresse.veg, fraNavn),
-    ...(adresse.nyVeg && { nyVeg: medNavn(adresse.nyVeg, tilNavn) }),
-  }));
+  return vegadresser.map((adresse) => {
+    const veg = medNavn(adresse.veg, fraNavn);
+    // En ny veg finnes ikke i til kommune og får navnet til vegen den er avledet fra.
+    const nyVeg = adresse.nyVeg?.ny
+      ? { ...adresse.nyVeg, adressenavn: veg.adressenavn }
+      : adresse.nyVeg && medNavn(adresse.nyVeg, tilNavn);
+    return { ...adresse, veg, ...(nyVeg && { nyVeg }) };
+  });
 }
 
 export async function getRegulering(id: number): Promise<ReguleringDetail> {

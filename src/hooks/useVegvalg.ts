@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   finnKollisjoner,
+  gyldigAdressekode,
   finnVegMedSammeNavn,
   grupperPaVeg,
   medNyeVegadresser,
@@ -23,12 +24,15 @@ function tomtVegvalg(tilKommunenummer: string): Vegvalg {
   return {
     tilKommunenummer,
     heleVeger: new Set(),
+    nyeVeger: new Map(),
     veger: new Map(),
     egneVeger: new Map(),
     husnumre: new Map(),
     eksisterende: new Map(),
   };
 }
+
+export type Vegmodus = "ny" | "eksisterende" | "hel";
 
 export type Adressestatus = "ikke-valgt" | "sjekker" | "ledig" | "opptatt";
 
@@ -113,6 +117,49 @@ export function useVegvalg(
     if (hel) hentEksisterende(tilKommunenummer, veg);
   }
 
+  function vegmodus(nokkel: string): Vegmodus {
+    if (vegvalg.heleVeger.has(nokkel)) return "hel";
+    if (vegvalg.nyeVeger.has(nokkel)) return "ny";
+    return "eksisterende";
+  }
+
+  // Bytter mellom hele vegen, ny veg og eksisterende veg. De utelukker hverandre.
+  function settVegmodus(nokkel: string, veg: Veg, modus: Vegmodus) {
+    const { tilKommunenummer } = vegvalg;
+    oppdater(tilKommunenummer, (forrige) => {
+      const heleVeger = new Set(forrige.heleVeger);
+      const nyeVeger = new Map(forrige.nyeVeger);
+      heleVeger.delete(nokkel);
+      nyeVeger.delete(nokkel);
+      if (modus === "hel") heleVeger.add(nokkel);
+      if (modus === "ny") nyeVeger.set(nokkel, "");
+      return { ...forrige, heleVeger, nyeVeger };
+    });
+    if (modus === "hel") hentEksisterende(tilKommunenummer, veg);
+  }
+
+  function endreNyAdressekode(nokkel: string, tekst: string) {
+    const { tilKommunenummer } = vegvalg;
+    oppdater(tilKommunenummer, (forrige) => ({
+      ...forrige,
+      nyeVeger: new Map(forrige.nyeVeger).set(nokkel, tekst),
+    }));
+    if (gyldigAdressekode(tekst)) {
+      hentEksisterende(tilKommunenummer, { adressekode: Number(tekst), adressenavn: "" });
+    }
+  }
+
+  // Feilmelding for adressekoden til en ny veg, eller null når den er tom eller ledig.
+  function nyAdressekodeFeil(nokkel: string): string | null {
+    const tekst = vegvalg.nyeVeger.get(nokkel);
+    if (!tekst?.trim()) return null;
+    if (!gyldigAdressekode(tekst)) return "Adressekoden må være et tall mellom 1 og 99998";
+    if (vegvalg.eksisterende.get(Number(tekst))?.length) {
+      return "Adressekoden finnes allerede i til kommune";
+    }
+    return null;
+  }
+
   function endreHusnummer(nokkel: string, husnummer: string) {
     oppdater(vegvalg.tilKommunenummer, (forrige) => ({
       ...forrige,
@@ -156,12 +203,17 @@ export function useVegvalg(
     grupper: grupperPaVeg(vegadresser),
     tilKommunenummer: vegvalg.tilKommunenummer,
     valgtVeg: (nokkel: string) => vegvalg.veger.get(nokkel),
+    vegmodus,
+    nyAdressekode: (nokkel: string) => vegvalg.nyeVeger.get(nokkel) ?? "",
+    nyAdressekodeFeil,
     flyttesHeleVegen: (nokkel: string) => vegvalg.heleVeger.has(nokkel),
     harEgenVeg: (nokkel: string) => vegvalg.egneVeger.has(nokkel),
     husnummer: (nokkel: string) => vegvalg.husnumre.get(nokkel) ?? "",
     status,
     velgVeg,
     flyttHeleVegen,
+    settVegmodus,
+    endreNyAdressekode,
     brukEgenVeg,
     velgEgenVeg,
     endreHusnummer,

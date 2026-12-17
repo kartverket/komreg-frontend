@@ -1,4 +1,14 @@
-import { Button, Checkbox, Heading, Input, Paragraph, Table } from "@kv-designsystem/react";
+import {
+  Button,
+  Fieldset,
+  Heading,
+  Input,
+  Paragraph,
+  Radio,
+  Table,
+  Textfield,
+  useRadioGroup,
+} from "@kv-designsystem/react";
 import {
   formatNyHusnummergruppe,
   formatHusnummergruppe,
@@ -6,7 +16,7 @@ import {
   grupperPaHusnummer,
   vegadresseNokkel,
 } from "@/domain/vegadresse";
-import type { Adressestatus, Vegvalgstate } from "@/hooks/useVegvalg";
+import type { Adressestatus, Vegmodus, Vegvalgstate } from "@/hooks/useVegvalg";
 import { VegVelger } from "./VegVelger";
 
 const STATUSTEKST: Record<Adressestatus, string> = {
@@ -30,18 +40,19 @@ export function FlyttVegadresser({ vegvalg }: { vegvalg: Vegvalgstate }) {
       </Paragraph>
       {vegvalg.grupper.map((gruppe) => {
         const vegnavn = formatVeg(gruppe.veg);
-        const heleVegen = vegvalg.flyttesHeleVegen(gruppe.nokkel);
+        const modus = vegvalg.vegmodus(gruppe.nokkel);
+        const heleVegen = modus === "hel";
+        const nyVeg = modus === "ny";
+        const feil = vegvalg.nyAdressekodeFeil(gruppe.nokkel);
         return (
           <section key={gruppe.nokkel} className="veg-gruppe">
             <Heading level={3} data-size="2xs">
               {vegnavn}
             </Heading>
-            <Checkbox
-              label={`Flytt hele vegen ${vegnavn}`}
-              checked={heleVegen}
-              onChange={(event) =>
-                vegvalg.flyttHeleVegen(gruppe.nokkel, gruppe.veg, event.target.checked)
-              }
+            <VegVelgerRadio
+              name={gruppe.nokkel}
+              value={modus}
+              onChange={(valgt) => vegvalg.settVegmodus(gruppe.nokkel, gruppe.veg, valgt)}
             />
             {heleVegen ? (
               <Paragraph data-size="sm">
@@ -49,13 +60,26 @@ export function FlyttVegadresser({ vegvalg }: { vegvalg: Vegvalgstate }) {
               </Paragraph>
             ) : (
               <>
-                <VegVelger
-                  key={vegvalg.tilKommunenummer}
-                  tilKommunenummer={vegvalg.tilKommunenummer}
-                  label={`Veg i til kommune for ${vegnavn}`}
-                  valgt={vegvalg.valgtVeg(gruppe.nokkel)}
-                  onVelg={(veg) => vegvalg.velgVeg(gruppe.nokkel, veg)}
-                />
+                {nyVeg ? (
+                  <Textfield
+                    className="husnummer-input"
+                    label="Adressekode for ny veg"
+                    inputMode="numeric"
+                    error={feil ?? undefined}
+                    value={vegvalg.nyAdressekode(gruppe.nokkel)}
+                    onChange={(event) =>
+                      vegvalg.endreNyAdressekode(gruppe.nokkel, event.target.value)
+                    }
+                  />
+                ) : (
+                  <VegVelger
+                    key={vegvalg.tilKommunenummer}
+                    tilKommunenummer={vegvalg.tilKommunenummer}
+                    label={`Veg i til kommune for ${vegnavn}`}
+                    valgt={vegvalg.valgtVeg(gruppe.nokkel)}
+                    onVelg={(veg) => vegvalg.velgVeg(gruppe.nokkel, veg)}
+                  />
+                )}
                 <div className="regulering-table-wrapper">
                   <Table data-size="sm" zebra>
                     <Table.Head>
@@ -138,5 +162,31 @@ export function FlyttVegadresser({ vegvalg }: { vegvalg: Vegvalgstate }) {
         );
       })}
     </section>
+  );
+}
+
+function VegVelgerRadio({
+  onChange,
+  name,
+  value,
+}: {
+  onChange: (value: Vegmodus) => void;
+  name: string;
+  value: Vegmodus;
+}) {
+  const { getRadioProps } = useRadioGroup({
+    name,
+    value,
+    onChange: (next) => onChange(next as Vegmodus),
+  });
+
+  return (
+    <Fieldset>
+      <Fieldset.Legend>Hva skal skje med vegen?</Fieldset.Legend>
+      <Fieldset.Description>Flytt til:</Fieldset.Description>
+      <Radio label="Eksisterende veg" {...getRadioProps("eksisterende")} />
+      <Radio label="Ny veg" {...getRadioProps("ny")} />
+      <Radio label="Flytt hele vegen" {...getRadioProps("hel")} />
+    </Fieldset>
   );
 }
