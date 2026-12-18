@@ -123,11 +123,11 @@ export async function startKjoring(id: number): Promise<void> {
   if (!response.ok) {
     if (contentType && contentType.includes("application/json")) {
       const errorData = await response.json().catch(async () => {
-        throw new Error(await response.text(), { cause: response });
+        throw new Error(`Kunne ikke starte kjøring`, { cause: response });
       });
       if (errorData && errorData.reguleringId && errorData.kjoringId == null) {
         throw new Error(
-          `Kjøring ble lagret men ikke startet. KjøringId: ${errorData.reguleringId}`,
+          `Kjøring ble lagret men ikke startet. KjøringId: ${errorData.kjoringId}`,
           { cause: response },
         );
       }
