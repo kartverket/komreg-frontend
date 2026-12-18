@@ -114,3 +114,25 @@ export async function getRegulering(id: number): Promise<ReguleringDetail> {
   );
   return { ...regulering, grensejusteringer };
 }
+
+export async function startKjoring(id: number): Promise<void> {
+  const response = await fetch(reguleringerUrl(`/${id}/run`), {
+    method: "POST",
+  });
+  const contentType = response.headers.get("content-type");
+  if (!response.ok) {
+    if (contentType && contentType.includes("application/json")) {
+      const errorData = await response.json().catch(async () => {
+        throw new Error(`Kunne ikke starte kjøring`, { cause: response });
+      });
+      if (errorData && errorData.reguleringId && errorData.kjoringId == null) {
+        throw new Error(`Kjøring ble lagret men ikke startet. KjøringId: ${errorData.kjoringId}`, {
+          cause: response,
+        });
+      }
+      throw new Error(`Kunne ikke starte kjøring`, { cause: response });
+    }
+    const errorText = await response.text().catch(() => "Ukjent feil");
+    throw new Error(`Kunne ikke starte kjøring: ${errorText}`, { cause: response });
+  }
+}
