@@ -126,10 +126,9 @@ export async function startKjoring(id: number): Promise<void> {
         throw new Error(`Kunne ikke starte kjøring`, { cause: response });
       });
       if (errorData && errorData.reguleringId && errorData.kjoringId == null) {
-        throw new Error(
-          `Kjøring ble lagret men ikke startet. KjøringId: ${errorData.kjoringId}`,
-          { cause: response },
-        );
+        throw new Error(`Kjøring ble lagret men ikke startet. KjøringId: ${errorData.kjoringId}`, {
+          cause: response,
+        });
       }
       throw new Error(`Kunne ikke starte kjøring`, { cause: response });
     }
