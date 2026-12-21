@@ -1,12 +1,8 @@
 import type { components } from "@/api/regulering-api";
 import type { Matrikkelenhet } from "@/types/Matrikkelenhet";
-import {
-  lagVegadressevalg,
-  utenNyeVegadresser,
-  validerVegadresser,
-  type VegadresseDraft,
-  type Vegadressevalg,
-} from "./vegadresse";
+import { utenNyeVegadresser, type VegadresseDraft } from "./vegadresse";
+import { validerVegadresser } from "./vegadresseValidering";
+import { lagVegadressevalg, type Vegadressevalg } from "./vegvalg";
 
 export type MatrikkelenhetDraft = {
   kommunenummer: string;
