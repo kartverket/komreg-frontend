@@ -12,6 +12,7 @@ const vegadresse: VegadresseDraft = {
 };
 
 const flyttet: VegadresseDraft = { ...vegadresse, nyVeg: kirkevegen };
+const nyVeg = { adressekode: 51_505, adressenavn: "Storgata", ny: true as const };
 
 describe("finnKollisjoner", () => {
   const eksisterende = [{ adressekode: 5678, husnummer: { nummer: 5, bokstav: "" } }];
@@ -66,6 +67,22 @@ describe("validerVegadresser", () => {
     const medBokstav = { ...annen, nyttHusnummer: { nummer: 5, bokstav: "A" } };
     expect(validerVegadresser([flyttet, medBokstav], "0301")).toBeNull();
   });
+
+  it("godtar en ny veg med gyldig adressekode", () => {
+    expect(validerVegadresser([{ ...vegadresse, nyVeg }], "0301")).toBeNull();
+  });
+
+  it("avviser en ny veg med ugyldig adressekode", () => {
+    const ugyldig = { ...vegadresse, nyVeg: { ...nyVeg, adressekode: 0 } };
+    expect(validerVegadresser([ugyldig], "0301")).toMatch("mellom 1 og 99998");
+  });
+
+  it("avviser en ny adressekode som skal avledes fra to veger", () => {
+    const fraKirkevegen = { ...vegadresse, veg: kirkevegen, nyVeg };
+    expect(validerVegadresser([{ ...vegadresse, nyVeg }, fraKirkevegen], "0301")).toMatch(
+      "51505 kan bare brukes til én ny veg",
+    );
+  });
 });
 
 describe("finnOpptattVegadresse", () => {
@@ -80,5 +97,16 @@ describe("finnOpptattVegadresse", () => {
   it("godtar et ledig husnummer", () => {
     const ledig = { ...flyttet, nyttHusnummer: { nummer: 5, bokstav: "B" } };
     expect(finnOpptattVegadresse([ledig], "0302", eksisterende)).toBeNull();
+  });
+
+  it("avviser en ny adressekode som allerede finnes i til kommune", () => {
+    const finnes = [{ adressekode: 51_505, husnummer: { nummer: 99, bokstav: "" } }];
+    expect(finnOpptattVegadresse([{ ...vegadresse, nyVeg }], "0302", finnes)).toMatch(
+      "Adressekoden 51505 finnes allerede i 0302",
+    );
+  });
+
+  it("godtar en ny adressekode som er ledig", () => {
+    expect(finnOpptattVegadresse([{ ...vegadresse, nyVeg }], "0302", eksisterende)).toBeNull();
   });
 });

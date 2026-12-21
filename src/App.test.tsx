@@ -348,6 +348,34 @@ describe("App", () => {
     expect(await screen.findByRole("cell", { name: "Ledig" })).toBeVisible();
   });
 
+  it("lets the user create a new veg with an adressekode", async () => {
+    stubVegITilKommune("Kirkevegen", []);
+    selectMatrikkelenhetMedVegadresse();
+    renderAt("/reguleringer/ny");
+
+    await fillIn();
+    await userEvent.click(await screen.findByRole("radio", { name: "Ny veg" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /Ny adressekode/ }), "51505");
+    expect(await screen.findByRole("cell", { name: "Ledig" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Opprett regulering" }));
+
+    expect(await screen.findByRole("row", { name: "Storgata 5 Storgata 5 51505" })).toBeVisible();
+  });
+
+  it("rejects an adressekode that already exists in til kommune", async () => {
+    stubVegITilKommune("Kirkevegen", [1]);
+    selectMatrikkelenhetMedVegadresse();
+    renderAt("/reguleringer/ny");
+
+    await fillIn();
+    await userEvent.click(await screen.findByRole("radio", { name: "Ny veg" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /Ny adressekode/ }), "9999");
+
+    expect(await screen.findByText("Adressekoden finnes allerede i til kommune")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Opprett regulering" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Adressekoden 9999 finnes allerede");
+  });
+
   it("requires a veg in til kommune when none has the same name", async () => {
     stubVegITilKommune("Kirkevegen", [1]);
     selectMatrikkelenhetMedVegadresse();
