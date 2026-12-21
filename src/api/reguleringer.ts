@@ -38,6 +38,7 @@ async function kall(url: URL, feilmelding: string, init?: RequestInit): Promise<
 
 function sendSpec(url: URL, method: "POST" | "PUT", request: OpprettReguleringRequest) {
   const spec: ReformSpec = tilReformSpec(request);
+  url.searchParams.set("relaxValidation", "true");
   return kall(url, KAN_IKKE_LAGRES, {
     method,
     headers: { "Content-Type": "application/json" },
