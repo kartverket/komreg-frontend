@@ -1,20 +1,8 @@
-import { Button, Checkbox, Heading, Input, Paragraph, Table } from "@kv-designsystem/react";
-import {
-  formatNyHusnummergruppe,
-  formatHusnummergruppe,
-  formatVeg,
-  grupperPaHusnummer,
-  vegadresseNokkel,
-} from "@/domain/vegadresse";
-import type { Adressestatus, Vegvalgstate } from "@/hooks/useVegvalg";
-import { VegVelger } from "./VegVelger";
-
-const STATUSTEKST: Record<Adressestatus, string> = {
-  "ikke-valgt": "",
-  sjekker: "Sjekker…",
-  ledig: "Ledig",
-  opptatt: "Opptatt",
-};
+import { Heading, Paragraph, Table } from "@kv-designsystem/react";
+import { formatVeg, grupperPaHusnummer } from "@/domain/vegadresse";
+import type { Vegvalgstate } from "@/hooks/useVegvalg";
+import { HusnummerRad } from "./HusnummerRad";
+import { VegMalVelger } from "./VegMalVelger";
 
 export function FlyttVegadresser({ vegvalg }: { vegvalg: Vegvalgstate }) {
   return (
@@ -24,115 +12,47 @@ export function FlyttVegadresser({ vegvalg }: { vegvalg: Vegvalgstate }) {
       </Heading>
       <Paragraph data-size="sm">
         Velg vegen i til kommune som adressene skal kobles til. Finnes det en veg med samme navn, er
-        den valgt. Vegen gjelder alle adressene på vegen, men du kan velge en annen veg for ett
-        husnummer. Bokstavene flyttes sammen med nummeret, så 8A, 8B og 8C kan bare flyttes samlet.
-        Er adressen opptatt, fyller du inn et nytt husnummer, for eksempel 12.
+        den valgt. Du kan også opprette en ny veg med en ny adressekode, eller flytte hele vegen med
+        samme adressekode. Målet gjelder alle adressene på vegen, men du kan velge en annen veg for
+        ett husnummer. Bokstavene flyttes sammen med nummeret, så 8A, 8B og 8C kan bare flyttes
+        samlet. Er adressen opptatt, fyller du inn et nytt husnummer, for eksempel 12.
       </Paragraph>
       {vegvalg.grupper.map((gruppe) => {
         const vegnavn = formatVeg(gruppe.veg);
-        const heleVegen = vegvalg.flyttesHeleVegen(gruppe.nokkel);
+        const mal = vegvalg.vegmal(gruppe.nokkel);
         return (
           <section key={gruppe.nokkel} className="veg-gruppe">
             <Heading level={3} data-size="2xs">
               {vegnavn}
             </Heading>
-            <Checkbox
-              label={`Flytt hele vegen ${vegnavn}`}
-              checked={heleVegen}
-              onChange={(event) =>
-                vegvalg.flyttHeleVegen(gruppe.nokkel, gruppe.veg, event.target.checked)
-              }
+            <VegMalVelger
+              id={gruppe.nokkel}
+              beskrivelse={vegnavn}
+              typer={["eksisterende", "ny", "hel"]}
+              mal={mal}
+              tilKommunenummer={vegvalg.tilKommunenummer}
+              nyKodeFeil={vegvalg.nyKodeFeil}
+              onEndre={(nyttMal) => vegvalg.settMal(gruppe.nokkel, nyttMal, gruppe.veg)}
             />
-            {heleVegen ? (
-              <Paragraph data-size="sm">
-                Vegen flyttes til til kommune med samme adressekode. Adressene følger med uendret.
-              </Paragraph>
-            ) : (
-              <>
-                <VegVelger
-                  key={vegvalg.tilKommunenummer}
-                  tilKommunenummer={vegvalg.tilKommunenummer}
-                  label={`Veg i til kommune for ${vegnavn}`}
-                  valgt={vegvalg.valgtVeg(gruppe.nokkel)}
-                  onVelg={(veg) => vegvalg.velgVeg(gruppe.nokkel, veg)}
-                />
-                <div className="regulering-table-wrapper">
-                  <Table data-size="sm" zebra>
-                    <Table.Head>
-                      <Table.Row>
-                        <Table.HeaderCell>Adresse</Table.HeaderCell>
-                        <Table.HeaderCell>Veg i til kommune</Table.HeaderCell>
-                        <Table.HeaderCell>Ny adresse</Table.HeaderCell>
-                        <Table.HeaderCell>Nytt husnummer</Table.HeaderCell>
-                        <Table.HeaderCell>Status</Table.HeaderCell>
-                      </Table.Row>
-                    </Table.Head>
-                    <Table.Body>
-                      {grupperPaHusnummer(gruppe.adresser).map(({ nokkel, adresser }) => {
-                        const [adresse] = adresser;
-                        if (!adresse) return null;
-                        const tekst = formatHusnummergruppe(adresser);
-                        const statuser = adresser.map((enAdresse) =>
-                          vegvalg.status(enAdresse, vegadresseNokkel(enAdresse)),
-                        );
-                        const status = statuser.find((enStatus) => enStatus !== "ledig") ?? "ledig";
-                        return (
-                          <Table.Row key={nokkel}>
-                            <Table.Cell>{tekst}</Table.Cell>
-                            <Table.Cell>
-                              {vegvalg.harEgenVeg(nokkel) ? (
-                                <div className="egen-veg">
-                                  <VegVelger
-                                    key={vegvalg.tilKommunenummer}
-                                    tilKommunenummer={vegvalg.tilKommunenummer}
-                                    label={`Veg i til kommune for ${tekst}`}
-                                    valgt={adresse.nyVeg}
-                                    onVelg={(veg) => vegvalg.velgEgenVeg(nokkel, veg)}
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="tertiary"
-                                    data-size="sm"
-                                    aria-label={`Bruk felles veg for ${tekst}`}
-                                    onClick={() => vegvalg.brukEgenVeg(nokkel, false)}
-                                  >
-                                    Bruk felles veg
-                                  </Button>
-                                </div>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="tertiary"
-                                  data-size="sm"
-                                  aria-label={`Velg annen veg for ${tekst}`}
-                                  onClick={() => vegvalg.brukEgenVeg(nokkel, true)}
-                                >
-                                  Velg annen veg
-                                </Button>
-                              )}
-                            </Table.Cell>
-                            <Table.Cell>{formatNyHusnummergruppe(adresser)}</Table.Cell>
-                            <Table.Cell>
-                              <Input
-                                className="husnummer-input"
-                                aria-label={`Nytt husnummer for ${tekst}`}
-                                placeholder={String(adresse.husnummer.nummer)}
-                                value={vegvalg.husnummer(nokkel)}
-                                onChange={(event) =>
-                                  vegvalg.endreHusnummer(nokkel, event.target.value)
-                                }
-                              />
-                            </Table.Cell>
-                            <Table.Cell className={status === "opptatt" ? "form-error" : undefined}>
-                              {STATUSTEKST[status]}
-                            </Table.Cell>
-                          </Table.Row>
-                        );
-                      })}
-                    </Table.Body>
-                  </Table>
-                </div>
-              </>
+            {mal.type !== "hel" && (
+              <div className="regulering-table-wrapper">
+                <Table data-size="sm" zebra>
+                  <Table.Head>
+                    <Table.Row>
+                      <Table.HeaderCell>Adresse</Table.HeaderCell>
+                      <Table.HeaderCell>Veg i til kommune</Table.HeaderCell>
+                      <Table.HeaderCell>Ny adresse</Table.HeaderCell>
+                      <Table.HeaderCell>Nytt husnummer</Table.HeaderCell>
+                      <Table.HeaderCell>Status</Table.HeaderCell>
+                    </Table.Row>
+                  </Table.Head>
+                  <Table.Body>
+                    {grupperPaHusnummer(gruppe.adresser).map((husnummer) => (
+                      <HusnummerRad key={husnummer.nokkel} gruppe={husnummer} vegvalg={vegvalg} />
+                    ))}
+                  </Table.Body>
+                </Table>
+              </div>
             )}
           </section>
         );

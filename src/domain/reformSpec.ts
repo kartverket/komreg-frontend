@@ -2,10 +2,12 @@ import type { components } from "@/api/regulering-api";
 import {
   nyttMatrikkelnummer,
   type GrensejusteringDraft,
+  type MatrikkelenhetDraft,
   type OpprettReguleringRequest,
   type ReguleringDetail,
+  type TeigDraft,
 } from "./regulering";
-import type { Veg } from "./vegadresse";
+import type { Veg, VegadresseDraft } from "./vegadresse";
 
 // Typene er generert fra OpenAPI-dokumentet til regulering-api. Formatet er beskrevet i
 // komreg-backend/docs/reform-format.md.
@@ -17,6 +19,7 @@ type MoveOp = Schemas["MoveOp"];
 type OpSpec = Schemas["OpSpec"];
 type PathSpec = Schemas["PathSpec"];
 type AdjustOp = Schemas["AdjustOp"];
+type CreateOp = Schemas["CreateOp"];
 type Segment = Schemas["Segment"];
 
 // Kommunenummeret er fylke (2 siffer) og løpenummer (2 siffer) sammen.
@@ -28,15 +31,11 @@ function segmenter(key: PathSpec): Segment[] {
   return Array.isArray(key) ? key : [key];
 }
 
-// En grensejustering er én `adjust` av fra kommune. Kommunen står i ro, og flyttingene under den
-// har pivoter relativt til kommunen. Målene (`to`) er alltid fulle nøkler fra roten.
-// Bokstaven på et husnummer kan ikke uttrykkes i formatet, siden `addressNumber` bare er et tall.
-// Adresser med samme nummer og ulik bokstav flyttes derfor samlet.
-function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
-  const til = kommuneNokkel(grensejustering.tilKommunenummer);
-  const then: MoveOp[] = [];
+type Kommune = [string, string];
 
-  for (const enhet of grensejustering.matrikkelenheter) {
+function tilMatrikkelMoves(matrikkelenheter: MatrikkelenhetDraft[], til: Kommune): MoveOp[] {
+  const then: MoveOp[] = [];
+  for (const enhet of matrikkelenheter) {
     const nytt = nyttMatrikkelnummer(enhet);
     const hel = enhet.bruksnummer === null || nytt.bruksnummer === null;
     then.push(
@@ -56,13 +55,25 @@ function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
     );
   }
 
-  for (const teig of grensejustering.teiger) {
-    then.push({ op: "move", kind: "parcel", key: teig.teigId, to: [...til, teig.teigId] });
-  }
+  return then;
+}
 
+function tilTeigMoves(teiger: TeigDraft[], til: Kommune): MoveOp[] {
+  return teiger.map((teig): MoveOp => ({
+    op: "move",
+    kind: "parcel",
+    key: teig.teigId,
+    to: [...til, teig.teigId],
+  }));
+}
+
+// Bokstaven på et husnummer kan ikke uttrykkes i formatet, siden `addressNumber` bare er et tall.
+// Adresser med samme nummer og ulik bokstav flyttes derfor samlet.
+function tilVegadresseMoves(vegadresser: VegadresseDraft[], til: Kommune): MoveOp[] {
+  const then: MoveOp[] = [];
   const flyttedeVeger = new Set<number>();
   const flyttedeHusnumre = new Map<string, string>();
-  for (const { veg, husnummer, nyVeg, nyttHusnummer, heleVegen } of grensejustering.vegadresser) {
+  for (const { veg, husnummer, nyVeg, nyttHusnummer, heleVegen } of vegadresser) {
     if (heleVegen) {
       // Hver adresse på vegen gir en egen draft, men vegen skal bare flyttes én gang.
       if (flyttedeVeger.has(veg.adressekode)) continue;
@@ -85,14 +96,46 @@ function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
     else throw new Error("Adresser med samme husnummer må flyttes samlet, uavhengig av bokstav");
     then.push({ op: "move", kind: "addressNumber", key, to });
   }
+  return then;
+}
 
+// En grensejustering er én `adjust` av fra kommune. Kommunen står i ro, og flyttingene under den
+// har pivoter relativt til kommunen. Målene (`to`) er alltid fulle nøkler fra roten.
+function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
+  const til = kommuneNokkel(grensejustering.tilKommunenummer);
   return {
     op: "adjust",
     kind: "municipality",
     key: kommuneNokkel(grensejustering.fraKommunenummer),
     // eslint-disable-next-line unicorn/no-thenable -- `then` er feltnavnet i reform-formatet.
-    then,
+    then: [
+      ...tilMatrikkelMoves(grensejustering.matrikkelenheter, til),
+      ...tilTeigMoves(grensejustering.teiger, til),
+      ...tilVegadresseMoves(grensejustering.vegadresser, til),
+    ],
   };
+}
+
+// Nye veger opprettes i til kommune før adressene flyttes dit. `derivedFrom` er vegen de
+// avledes fra i fra kommune. Nøklene er hele stier fra roten, så de kan ikke ligge under `adjust`.
+function tilCreates(grensejustering: GrensejusteringDraft): CreateOp[] {
+  const til = kommuneNokkel(grensejustering.tilKommunenummer);
+  const fra = kommuneNokkel(grensejustering.fraKommunenummer);
+  const avledetFra = new Map<number, number>();
+  for (const { veg, nyVeg } of grensejustering.vegadresser) {
+    if (!nyVeg?.ny) continue;
+    const forrige = avledetFra.get(nyVeg.adressekode);
+    if (forrige !== undefined && forrige !== veg.adressekode) {
+      throw new Error(`Adressekoden ${nyVeg.adressekode} kan bare brukes til én ny veg`);
+    }
+    avledetFra.set(nyVeg.adressekode, veg.adressekode);
+  }
+  return [...avledetFra].map(([kode, gammelKode]) => ({
+    op: "create",
+    kind: "addressCode",
+    key: [...til, kode],
+    derivedFrom: [...fra, gammelKode],
+  }));
 }
 
 export function tilReformSpec({
@@ -100,7 +143,11 @@ export function tilReformSpec({
   dato,
   grensejusteringer,
 }: OpprettReguleringRequest): ReformSpec {
-  return { navn, ikrafttredelse: dato, operasjoner: grensejusteringer.map(tilAdjust) };
+  return {
+    navn,
+    ikrafttredelse: dato,
+    operasjoner: grensejusteringer.flatMap((gj) => [...tilCreates(gj), tilAdjust(gj)]),
+  };
 }
 
 const STOTTEDE_KINDS: Kind[] = [
@@ -122,7 +169,7 @@ function vegFraKode(adressekode: Segment | undefined): Veg {
 
 // Støtter bare det tilAdjust lager: en `adjust` av en kommune med enkle `move` under, alle til
 // samme kommune. Kaster på alt annet i stedet for å vise en ufullstendig grensejustering.
-function fraAdjust(op: OpSpec): GrensejusteringDraft {
+function fraAdjust(op: OpSpec, nyeVeger: ReadonlySet<string>): GrensejusteringDraft {
   if (op.op !== "adjust" || op.kind !== "municipality" || !Array.isArray(op.key)) {
     throw new Error(
       `Ikke implementert: støtter bare "adjust" av en kommune, ikke "${op.op}" av "${op.kind}"`,
@@ -182,7 +229,10 @@ function fraAdjust(op: OpSpec): GrensejusteringDraft {
         kommunenummer: fra,
         veg: vegFraKode(adressekode),
         husnummer: { nummer: Number(nummer), bokstav: "" },
-        nyVeg: vegFraKode(nyAdressekode),
+        nyVeg: {
+          ...vegFraKode(nyAdressekode),
+          ...(nyeVeger.has(`${til}-${nyAdressekode}`) && { ny: true as const }),
+        },
         ...(nyttNummer !== nummer && {
           nyttHusnummer: { nummer: Number(nyttNummer), bokstav: "" },
         }),
@@ -197,10 +247,16 @@ function fraAdjust(op: OpSpec): GrensejusteringDraft {
 // matrikkelenhetene, adressenavn, husnummerbokstaver eller adressene på en veg som flyttes hel
 // (`addressCode`), så de blir tomme eller får en plassholder.
 export function fraReformSpec(id: number, spec: ReformSpec): ReguleringDetail {
-  return {
-    id,
-    navn: spec.navn,
-    dato: spec.ikrafttredelse,
-    grensejusteringer: spec.operasjoner.map(fraAdjust),
-  };
+  // Nøkkel: kommunenummer og adressekode til en ny veg.
+  const nyeVeger = new Set<string>();
+  const grensejusteringer: GrensejusteringDraft[] = [];
+  for (const op of spec.operasjoner) {
+    if (op.op === "create" && op.kind === "addressCode" && Array.isArray(op.key)) {
+      const [fylke, kommune, kode] = op.key;
+      nyeVeger.add(`${fylke}${kommune}-${kode}`);
+    } else {
+      grensejusteringer.push(fraAdjust(op, nyeVeger));
+    }
+  }
+  return { id, navn: spec.navn, dato: spec.ikrafttredelse, grensejusteringer };
 }

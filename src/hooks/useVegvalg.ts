@@ -1,14 +1,22 @@
 import { useEffect, useState } from "react";
 import {
-  finnKollisjoner,
   finnVegMedSammeNavn,
   grupperPaVeg,
-  medNyeVegadresser,
   type EksisterendeVegadresse,
   type Veg,
   type VegadresseDraft,
-  type Vegadressevalg,
 } from "@/domain/vegadresse";
+import { finnKollisjoner } from "@/domain/vegadresseValidering";
+import {
+  adressekodeForSjekk,
+  medNyeVegadresser,
+  nyAdressekodeFeil,
+  tomtVegadressevalg,
+  vegmalFor,
+  type EgetVegmal,
+  type Vegadressevalg,
+  type Vegmal,
+} from "@/domain/vegvalg";
 import { finnEksisterendeVegadresser, sokVeger } from "@/utils/AdresseUtils";
 
 // Alt her gjelder én til kommune og nullstilles når den endres. Svar fra API-et for en
@@ -20,14 +28,7 @@ type Vegvalg = Vegadressevalg & {
 };
 
 function tomtVegvalg(tilKommunenummer: string): Vegvalg {
-  return {
-    tilKommunenummer,
-    heleVeger: new Set(),
-    veger: new Map(),
-    egneVeger: new Map(),
-    husnumre: new Map(),
-    eksisterende: new Map(),
-  };
+  return { ...tomtVegadressevalg(), tilKommunenummer, eksisterende: new Map() };
 }
 
 export type Adressestatus = "ikke-valgt" | "sjekker" | "ledig" | "opptatt";
@@ -51,66 +52,54 @@ export function useVegvalg(
 
   // Henter husnumrene på vegen, så kollisjoner kan vises med en gang. Feiler det, sjekkes
   // de uansett når reguleringen opprettes.
-  function hentEksisterende(tilKommunenummer: string, veg: Veg) {
-    void finnEksisterendeVegadresser(tilKommunenummer, [veg.adressekode])
+  function hentEksisterende(tilKommunenummer: string, adressekode: number) {
+    void finnEksisterendeVegadresser(tilKommunenummer, [adressekode])
       .then((adresser) =>
         oppdater(tilKommunenummer, (forrige) => ({
           ...forrige,
-          eksisterende: new Map(forrige.eksisterende).set(veg.adressekode, adresser),
+          eksisterende: new Map(forrige.eksisterende).set(adressekode, adresser),
         })),
       )
       .catch((error) => console.log(error));
   }
 
+  function sjekkMal(tilKommunenummer: string, mal: Vegmal, fraAdressekode: number) {
+    const adressekode = adressekodeForSjekk(mal, fraAdressekode);
+    if (adressekode !== undefined) hentEksisterende(tilKommunenummer, adressekode);
+  }
+
   // Sjekker de valgte vegene mot til kommune, slik at kollisjoner vises med en gang.
   useEffect(() => {
     if (!start) return;
-    const valgte = [...start.valg.veger.values(), ...start.valg.egneVeger.values()];
-    const veger = new Map(valgte.flatMap((veg) => (veg ? [[veg.adressekode, veg] as const] : [])));
-    for (const veg of veger.values()) hentEksisterende(start.tilKommunenummer, veg);
+    const fraKoder = new Map(grupperPaVeg(valgteVegadresser).map((g) => [g.nokkel, g.veg]));
+    for (const [nokkel, mal] of start.valg.veger) {
+      sjekkMal(start.tilKommunenummer, mal, fraKoder.get(nokkel)?.adressekode ?? 0);
+    }
+    for (const mal of start.valg.egneVeger.values()) sjekkMal(start.tilKommunenummer, mal, 0);
     // Bare ved oppstart: senere valg henter sine egne adresser.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function velgVeg(nokkel: string, veg: Veg | undefined) {
-    const { tilKommunenummer } = vegvalg;
-    oppdater(tilKommunenummer, (forrige) => {
-      const veger = new Map(forrige.veger);
-      if (veg) veger.set(nokkel, veg);
-      else veger.delete(nokkel);
-      return { ...forrige, veger };
-    });
-    if (veg) hentEksisterende(tilKommunenummer, veg);
-  }
-
-  // Med egen veg velges vegen for adressen alene. Uten følger den vegen for alle igjen.
-  function brukEgenVeg(nokkel: string, egen: boolean) {
-    oppdater(vegvalg.tilKommunenummer, (forrige) => {
-      const egneVeger = new Map(forrige.egneVeger);
-      if (egen) egneVeger.set(nokkel, null);
-      else egneVeger.delete(nokkel);
-      return { ...forrige, egneVeger };
-    });
-  }
-
-  function velgEgenVeg(nokkel: string, veg: Veg | undefined) {
+  // Målet for alle adressene på vegen. Gjelder også ny veg og hele vegen.
+  function settMal(nokkel: string, mal: Vegmal, fraVeg: Veg) {
     const { tilKommunenummer } = vegvalg;
     oppdater(tilKommunenummer, (forrige) => ({
       ...forrige,
-      egneVeger: new Map(forrige.egneVeger).set(nokkel, veg ?? null),
+      veger: new Map(forrige.veger).set(nokkel, mal),
     }));
-    if (veg) hentEksisterende(tilKommunenummer, veg);
+    sjekkMal(tilKommunenummer, mal, fraVeg.adressekode);
   }
 
-  function flyttHeleVegen(nokkel: string, veg: Veg, hel: boolean) {
+  // Med eget mål velges vegen for husnummeret alene. Uten følger det målet for alle igjen.
+  function settEgetMal(nokkel: string, mal: EgetVegmal | undefined) {
     const { tilKommunenummer } = vegvalg;
     oppdater(tilKommunenummer, (forrige) => {
-      const heleVeger = new Set(forrige.heleVeger);
-      if (hel) heleVeger.add(nokkel);
-      else heleVeger.delete(nokkel);
-      return { ...forrige, heleVeger };
+      const egneVeger = new Map(forrige.egneVeger);
+      if (mal) egneVeger.set(nokkel, mal);
+      else egneVeger.delete(nokkel);
+      return { ...forrige, egneVeger };
     });
-    if (hel) hentEksisterende(tilKommunenummer, veg);
+    if (mal) sjekkMal(tilKommunenummer, mal, 0);
   }
 
   function endreHusnummer(nokkel: string, husnummer: string) {
@@ -131,9 +120,12 @@ export function useVegvalg(
           oppdater(tilKommunenummer, (forrige) =>
             forrige.veger.has(gruppe.nokkel)
               ? forrige
-              : { ...forrige, veger: new Map(forrige.veger).set(gruppe.nokkel, veg) },
+              : {
+                  ...forrige,
+                  veger: new Map(forrige.veger).set(gruppe.nokkel, { type: "eksisterende", veg }),
+                },
           );
-          hentEksisterende(tilKommunenummer, veg);
+          hentEksisterende(tilKommunenummer, veg.adressekode);
         })
         .catch((error) => console.log(error));
     }
@@ -151,19 +143,22 @@ export function useVegvalg(
     return "ledig";
   }
 
+  // Feilmelding for adressekoden til en ny veg, eller null når den er tom eller ledig.
+  function nyKodeFeil(kode: string): string | null {
+    return nyAdressekodeFeil(kode, vegvalg.eksisterende.get(Number(kode.trim())));
+  }
+
   return {
     vegadresser,
     grupper: grupperPaVeg(vegadresser),
     tilKommunenummer: vegvalg.tilKommunenummer,
-    valgtVeg: (nokkel: string) => vegvalg.veger.get(nokkel),
-    flyttesHeleVegen: (nokkel: string) => vegvalg.heleVeger.has(nokkel),
-    harEgenVeg: (nokkel: string) => vegvalg.egneVeger.has(nokkel),
+    vegmal: (nokkel: string): Vegmal => vegmalFor(vegvalg, nokkel),
+    egetMal: (nokkel: string) => vegvalg.egneVeger.get(nokkel),
     husnummer: (nokkel: string) => vegvalg.husnumre.get(nokkel) ?? "",
     status,
-    velgVeg,
-    flyttHeleVegen,
-    brukEgenVeg,
-    velgEgenVeg,
+    nyKodeFeil,
+    settMal,
+    settEgetMal,
     endreHusnummer,
     byttTilKommune,
   };
