@@ -5,6 +5,7 @@ import type { VegadresseDraft } from "./vegadresse";
 import type { components } from "@/api/regulering-api";
 type ReformSpec = components["schemas"]["ReformSpec"];
 type AdjustOp = components["schemas"]["AdjustOp"];
+type CreateOp = components["schemas"]["CreateOp"];
 
 const veg = { adressekode: 1234, adressenavn: "Langemyrvegen" };
 const nyVeg = { adressekode: 5678, adressenavn: "Langemyrvegen" };
@@ -197,6 +198,41 @@ describe("ny veg", () => {
   it("kaster når en ny adressekode skal avledes fra to veger", () => {
     const annenKilde = nyAdresse("", { veg: { ...veg, adressekode: 1 } });
     expect(() => tilReformSpec(lagRequest([nyAdresse(""), annenKilde]))).toThrow("én ny veg");
+  });
+
+  it("oppretter en veg én gang selv om flere grensejusteringer bruker den", () => {
+    const [gj] = lagRequest([nyAdresse("")]).grensejusteringer;
+    const annen = { ...nyAdresse(""), husnummer: { nummer: 9, bokstav: "" } };
+    const { operasjoner } = tilReformSpec({
+      ...request,
+      grensejusteringer: [gj!, { ...gj!, vegadresser: [annen] }],
+    });
+    expect(operasjoner.map(({ op }) => op)).toEqual(["create", "adjust", "adjust"]);
+  });
+
+  it("kaster når to grensejusteringer avleder samme nye adressekode fra ulike veger", () => {
+    const [gj] = lagRequest([nyAdresse("")]).grensejusteringer;
+    const annenKilde = nyAdresse("", { veg: { ...veg, adressekode: 1 } });
+    expect(() =>
+      tilReformSpec({
+        ...request,
+        grensejusteringer: [gj!, { ...gj!, vegadresser: [annenKilde] }],
+      }),
+    ).toThrow("én ny veg");
+  });
+
+  it("kaster når en create ikke kan gjenskapes fra flyttingene", () => {
+    const { operasjoner } = tilReformSpec(request);
+    const [create, adjust] = operasjoner as [CreateOp, AdjustOp];
+    const avvik: CreateOp[] = [
+      { ...create, derivedFrom: ["50", "60", 1] },
+      { ...create, payload: {} } as CreateOp,
+      { ...create, key: ["18", "11", 60_000] },
+    ];
+    for (const endret of avvik) {
+      const reformSpec: ReformSpec = { ...tilReformSpec(request), operasjoner: [endret, adjust] };
+      expect(() => fraReformSpec(1, reformSpec)).toThrow("Ikke implementert");
+    }
   });
 
   it("gir tilbake en ny veg når specen leses", () => {

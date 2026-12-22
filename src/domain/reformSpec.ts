@@ -118,24 +118,35 @@ function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
 
 // Nye veger opprettes i til kommune før adressene flyttes dit. `derivedFrom` er vegen de
 // avledes fra i fra kommune. Nøklene er hele stier fra roten, så de kan ikke ligge under `adjust`.
-function tilCreates(grensejustering: GrensejusteringDraft): CreateOp[] {
-  const til = kommuneNokkel(grensejustering.tilKommunenummer);
-  const fra = kommuneNokkel(grensejustering.fraKommunenummer);
-  const avledetFra = new Map<number, number>();
-  for (const { veg, nyVeg } of grensejustering.vegadresser) {
-    if (!nyVeg?.ny) continue;
-    const forrige = avledetFra.get(nyVeg.adressekode);
-    if (forrige !== undefined && forrige !== veg.adressekode) {
-      throw new Error(`Adressekoden ${nyVeg.adressekode} kan bare brukes til én ny veg`);
+// Hver veg opprettes én gang for hele reguleringen, i den første grensejusteringen som bruker
+// den. En adressekode i en til kommune kan bare avledes fra én veg.
+function tilCreates(grensejusteringer: GrensejusteringDraft[]): CreateOp[][] {
+  const kilder = new Map<string, string>();
+  return grensejusteringer.map((grensejustering) => {
+    const til = kommuneNokkel(grensejustering.tilKommunenummer);
+    const fra = kommuneNokkel(grensejustering.fraKommunenummer);
+    const creates: CreateOp[] = [];
+    for (const { veg, nyVeg } of grensejustering.vegadresser) {
+      if (!nyVeg?.ny) continue;
+      const nokkel = `${grensejustering.tilKommunenummer}-${nyVeg.adressekode}`;
+      const kilde = `${grensejustering.fraKommunenummer}-${veg.adressekode}`;
+      const forrigeKilde = kilder.get(nokkel);
+      if (forrigeKilde === undefined) {
+        kilder.set(nokkel, kilde);
+        creates.push({
+          op: "create",
+          kind: "addressCode",
+          key: [...til, nyVeg.adressekode],
+          derivedFrom: [...fra, veg.adressekode],
+        });
+      } else if (forrigeKilde !== kilde) {
+        throw new Error(
+          `Adressekoden ${nyVeg.adressekode} i ${grensejustering.tilKommunenummer} kan bare brukes til én ny veg`,
+        );
+      }
     }
-    avledetFra.set(nyVeg.adressekode, veg.adressekode);
-  }
-  return [...avledetFra].map(([kode, gammelKode]) => ({
-    op: "create",
-    kind: "addressCode",
-    key: [...til, kode],
-    derivedFrom: [...fra, gammelKode],
-  }));
+    return creates;
+  });
 }
 
 export function tilReformSpec({
@@ -143,10 +154,14 @@ export function tilReformSpec({
   dato,
   grensejusteringer,
 }: OpprettReguleringRequest): ReformSpec {
+  const creates = tilCreates(grensejusteringer);
   return {
     navn,
     ikrafttredelse: dato,
-    operasjoner: grensejusteringer.flatMap((gj) => [...tilCreates(gj), tilAdjust(gj)]),
+    operasjoner: grensejusteringer.flatMap((gj, indeks) => [
+      ...(creates[indeks] ?? []),
+      tilAdjust(gj),
+    ]),
   };
 }
 
@@ -249,14 +264,29 @@ function fraAdjust(op: OpSpec, nyeVeger: ReadonlySet<string>): GrensejusteringDr
 export function fraReformSpec(id: number, spec: ReformSpec): ReguleringDetail {
   // Nøkkel: kommunenummer og adressekode til en ny veg.
   const nyeVeger = new Set<string>();
+  const creates: OpSpec[] = [];
   const grensejusteringer: GrensejusteringDraft[] = [];
   for (const op of spec.operasjoner) {
     if (op.op === "create" && op.kind === "addressCode" && Array.isArray(op.key)) {
       const [fylke, kommune, kode] = op.key;
       nyeVeger.add(`${fylke}${kommune}-${kode}`);
+      creates.push(op);
     } else {
       grensejusteringer.push(fraAdjust(op, nyeVeger));
     }
+  }
+  // Skjemaet lagrer bare vegene som adressene flyttes til. En `create` som ikke kan gjenskapes
+  // fra flyttingene (uten flytting, med payload, barn eller en annen kilde) ville gått tapt
+  // eller blitt endret når reguleringen lagres igjen.
+  const forventet = new Set(
+    tilCreates(grensejusteringer)
+      .flat()
+      .map((op) => JSON.stringify(op)),
+  );
+  if (creates.some((op) => !forventet.has(JSON.stringify(op)))) {
+    throw new Error(
+      'Ikke implementert: støtter bare "create" av en adressekode som adresser flyttes til, uten payload eller barn',
+    );
   }
   return { id, navn: spec.navn, dato: spec.ikrafttredelse, grensejusteringer };
 }
