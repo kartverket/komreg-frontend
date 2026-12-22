@@ -19,6 +19,7 @@ type MoveOp = Schemas["MoveOp"];
 type OpSpec = Schemas["OpSpec"];
 type PathSpec = Schemas["PathSpec"];
 type AdjustOp = Schemas["AdjustOp"];
+type CreateOp = Schemas["CreateOp"];
 type Segment = Schemas["Segment"];
 
 // Kommunenummeret er fylke (2 siffer) og løpenummer (2 siffer) sammen.
@@ -115,15 +116,52 @@ function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
   };
 }
 
+// Nye veger opprettes i til kommune før adressene flyttes dit. `derivedFrom` er vegen de
+// avledes fra i fra kommune. Nøklene er hele stier fra roten, så de kan ikke ligge under `adjust`.
+// Hver veg opprettes én gang for hele reguleringen, i den første grensejusteringen som bruker
+// den. En adressekode i en til kommune kan bare avledes fra én veg.
+function tilCreates(grensejusteringer: GrensejusteringDraft[]): CreateOp[][] {
+  const kilder = new Map<string, string>();
+  return grensejusteringer.map((grensejustering) => {
+    const til = kommuneNokkel(grensejustering.tilKommunenummer);
+    const fra = kommuneNokkel(grensejustering.fraKommunenummer);
+    const creates: CreateOp[] = [];
+    for (const { veg, nyVeg } of grensejustering.vegadresser) {
+      if (!nyVeg?.ny) continue;
+      const nokkel = `${grensejustering.tilKommunenummer}-${nyVeg.adressekode}`;
+      const kilde = `${grensejustering.fraKommunenummer}-${veg.adressekode}`;
+      const forrigeKilde = kilder.get(nokkel);
+      if (forrigeKilde === undefined) {
+        kilder.set(nokkel, kilde);
+        creates.push({
+          op: "create",
+          kind: "addressCode",
+          key: [...til, nyVeg.adressekode],
+          derivedFrom: [...fra, veg.adressekode],
+        });
+      } else if (forrigeKilde !== kilde) {
+        throw new Error(
+          `Adressekoden ${nyVeg.adressekode} i ${grensejustering.tilKommunenummer} kan bare brukes til én ny veg`,
+        );
+      }
+    }
+    return creates;
+  });
+}
+
 export function tilReformSpec({
   navn,
   dato,
   grensejusteringer,
 }: OpprettReguleringRequest): ReformSpec {
+  const creates = tilCreates(grensejusteringer);
   return {
     navn,
     ikrafttredelse: dato,
-    operasjoner: grensejusteringer.map(tilAdjust),
+    operasjoner: grensejusteringer.flatMap((gj, indeks) => [
+      ...(creates[indeks] ?? []),
+      tilAdjust(gj),
+    ]),
   };
 }
 
@@ -146,7 +184,7 @@ function vegFraKode(adressekode: Segment | undefined): Veg {
 
 // Støtter bare det tilAdjust lager: en `adjust` av en kommune med enkle `move` under, alle til
 // samme kommune. Kaster på alt annet i stedet for å vise en ufullstendig grensejustering.
-function fraAdjust(op: OpSpec): GrensejusteringDraft {
+function fraAdjust(op: OpSpec, nyeVeger: ReadonlySet<string>): GrensejusteringDraft {
   if (op.op !== "adjust" || op.kind !== "municipality" || !Array.isArray(op.key)) {
     throw new Error(
       `Ikke implementert: støtter bare "adjust" av en kommune, ikke "${op.op}" av "${op.kind}"`,
@@ -206,7 +244,10 @@ function fraAdjust(op: OpSpec): GrensejusteringDraft {
         kommunenummer: fra,
         veg: vegFraKode(adressekode),
         husnummer: { nummer: Number(nummer), bokstav: "" },
-        nyVeg: vegFraKode(nyAdressekode),
+        nyVeg: {
+          ...vegFraKode(nyAdressekode),
+          ...(nyeVeger.has(`${til}-${nyAdressekode}`) && { ny: true as const }),
+        },
         ...(nyttNummer !== nummer && {
           nyttHusnummer: { nummer: Number(nyttNummer), bokstav: "" },
         }),
@@ -221,10 +262,31 @@ function fraAdjust(op: OpSpec): GrensejusteringDraft {
 // matrikkelenhetene, adressenavn, husnummerbokstaver eller adressene på en veg som flyttes hel
 // (`addressCode`), så de blir tomme eller får en plassholder.
 export function fraReformSpec(id: number, spec: ReformSpec): ReguleringDetail {
-  return {
-    id,
-    navn: spec.navn,
-    dato: spec.ikrafttredelse,
-    grensejusteringer: spec.operasjoner.map(fraAdjust),
-  };
+  // Nøkkel: kommunenummer og adressekode til en ny veg.
+  const nyeVeger = new Set<string>();
+  const creates: OpSpec[] = [];
+  const grensejusteringer: GrensejusteringDraft[] = [];
+  for (const op of spec.operasjoner) {
+    if (op.op === "create" && op.kind === "addressCode" && Array.isArray(op.key)) {
+      const [fylke, kommune, kode] = op.key;
+      nyeVeger.add(`${fylke}${kommune}-${kode}`);
+      creates.push(op);
+    } else {
+      grensejusteringer.push(fraAdjust(op, nyeVeger));
+    }
+  }
+  // Skjemaet lagrer bare vegene som adressene flyttes til. En `create` som ikke kan gjenskapes
+  // fra flyttingene (uten flytting, med payload, barn eller en annen kilde) ville gått tapt
+  // eller blitt endret når reguleringen lagres igjen.
+  const forventet = new Set(
+    tilCreates(grensejusteringer)
+      .flat()
+      .map((op) => JSON.stringify(op)),
+  );
+  if (creates.some((op) => !forventet.has(JSON.stringify(op)))) {
+    throw new Error(
+      'Ikke implementert: støtter bare "create" av en adressekode som adresser flyttes til, uten payload eller barn',
+    );
+  }
+  return { id, navn: spec.navn, dato: spec.ikrafttredelse, grensejusteringer };
 }

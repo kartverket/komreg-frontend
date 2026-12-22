@@ -5,6 +5,7 @@ import type { VegadresseDraft } from "./vegadresse";
 import type { components } from "@/api/regulering-api";
 type ReformSpec = components["schemas"]["ReformSpec"];
 type AdjustOp = components["schemas"]["AdjustOp"];
+type CreateOp = components["schemas"]["CreateOp"];
 
 const veg = { adressekode: 1234, adressenavn: "Langemyrvegen" };
 const nyVeg = { adressekode: 5678, adressenavn: "Langemyrvegen" };
@@ -140,5 +141,108 @@ describe("fraReformSpec", () => {
     };
 
     expect(() => fraReformSpec(4, reformSpec)).toThrow("én kommune");
+  });
+});
+
+describe("ny veg", () => {
+  const nyOpprettet = { adressekode: 51_505, adressenavn: "Langemyrvegen", ny: true as const };
+  const fraVeg = { ...veg, adressekode: 51_505 };
+  const nyAdresse = (bokstav: string, resten: Partial<VegadresseDraft> = {}) =>
+    adresse(bokstav, { kommunenummer: "5060", veg: fraVeg, nyVeg: nyOpprettet, ...resten });
+  const lagRequest = (vegadresser: VegadresseDraft[]) => ({
+    navn: "Test",
+    dato: "2027-01-01",
+    grensejusteringer: [
+      {
+        fraKommunenummer: "5060",
+        tilKommunenummer: "1811",
+        matrikkelenheter: [],
+        teiger: [],
+        vegadresser,
+      },
+    ],
+  });
+  const request = lagRequest([nyAdresse("A"), nyAdresse("B")]);
+
+  it("oppretter vegen før adjust, og flytter adressene til den", () => {
+    const { operasjoner } = tilReformSpec(request);
+    expect(operasjoner).toHaveLength(2);
+    expect(operasjoner[0]).toEqual({
+      op: "create",
+      kind: "addressCode",
+      key: ["18", "11", 51_505],
+      derivedFrom: ["50", "60", 51_505],
+    });
+    expect((operasjoner[1] as AdjustOp).then).toEqual([
+      { op: "move", kind: "addressNumber", key: [51_505, 8], to: ["18", "11", 51_505, 8] },
+    ]);
+  });
+
+  it("avleder vegen fra vegen den kommer fra når koden er en annen", () => {
+    const { operasjoner } = tilReformSpec(lagRequest([nyAdresse("", { veg })]));
+    expect(operasjoner[0]).toMatchObject({
+      key: ["18", "11", 51_505],
+      derivedFrom: ["50", "60", 1234],
+    });
+  });
+
+  it("oppretter en veg per ny adressekode, også når bare ett husnummer har den", () => {
+    const annen = nyAdresse("", {
+      husnummer: { nummer: 10, bokstav: "" },
+      nyVeg: { ...nyOpprettet, adressekode: 60_000 },
+    });
+    const { operasjoner } = tilReformSpec(lagRequest([nyAdresse(""), annen]));
+    expect(operasjoner.map(({ op }) => op)).toEqual(["create", "create", "adjust"]);
+  });
+
+  it("kaster når en ny adressekode skal avledes fra to veger", () => {
+    const annenKilde = nyAdresse("", { veg: { ...veg, adressekode: 1 } });
+    expect(() => tilReformSpec(lagRequest([nyAdresse(""), annenKilde]))).toThrow("én ny veg");
+  });
+
+  it("oppretter en veg én gang selv om flere grensejusteringer bruker den", () => {
+    const [gj] = lagRequest([nyAdresse("")]).grensejusteringer;
+    const annen = { ...nyAdresse(""), husnummer: { nummer: 9, bokstav: "" } };
+    const { operasjoner } = tilReformSpec({
+      ...request,
+      grensejusteringer: [gj!, { ...gj!, vegadresser: [annen] }],
+    });
+    expect(operasjoner.map(({ op }) => op)).toEqual(["create", "adjust", "adjust"]);
+  });
+
+  it("kaster når to grensejusteringer avleder samme nye adressekode fra ulike veger", () => {
+    const [gj] = lagRequest([nyAdresse("")]).grensejusteringer;
+    const annenKilde = nyAdresse("", { veg: { ...veg, adressekode: 1 } });
+    expect(() =>
+      tilReformSpec({
+        ...request,
+        grensejusteringer: [gj!, { ...gj!, vegadresser: [annenKilde] }],
+      }),
+    ).toThrow("én ny veg");
+  });
+
+  it("kaster når en create ikke kan gjenskapes fra flyttingene", () => {
+    const { operasjoner } = tilReformSpec(request);
+    const [create, adjust] = operasjoner as [CreateOp, AdjustOp];
+    const avvik: CreateOp[] = [
+      { ...create, derivedFrom: ["50", "60", 1] },
+      { ...create, payload: {} } as CreateOp,
+      { ...create, key: ["18", "11", 60_000] },
+    ];
+    for (const endret of avvik) {
+      const reformSpec: ReformSpec = { ...tilReformSpec(request), operasjoner: [endret, adjust] };
+      expect(() => fraReformSpec(1, reformSpec)).toThrow("Ikke implementert");
+    }
+  });
+
+  it("gir tilbake en ny veg når specen leses", () => {
+    const { grensejusteringer: lest } = fraReformSpec(1, tilReformSpec(request));
+    expect(lest[0]?.vegadresser[0]?.nyVeg?.ny).toBe(true);
+  });
+
+  it("gir ikke en eksisterende veg til kommune tilbake som ny", () => {
+    const eksisterende = lagRequest([nyAdresse("", { nyVeg: { ...nyOpprettet, ny: undefined } })]);
+    const { grensejusteringer: lest } = fraReformSpec(1, tilReformSpec(eksisterende));
+    expect(lest[0]?.vegadresser[0]?.nyVeg?.ny).toBeUndefined();
   });
 });

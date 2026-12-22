@@ -3,6 +3,8 @@ import type { Address } from "@/types/Address";
 export type Veg = {
   adressekode: number;
   adressenavn: string;
+  // Vegen finnes ikke i til kommune og opprettes av reguleringen.
+  ny?: true;
 };
 
 // Bokstav er "" når adressen ikke har bokstav, som i adresse-API-et.
@@ -50,12 +52,17 @@ export function lagVegadresseDrafts(adresser: Address[]): VegadresseDraft[] {
   return vegadresser;
 }
 
+export function gyldigAdressekode(tekst: string): boolean {
+  const kode = tekst.trim();
+  return /^\d+$/.test(kode) && Number(kode) >= 1 && Number(kode) <= 99_998;
+}
+
 export function formatHusnummer({ nummer, bokstav }: Husnummer): string {
   return `${nummer}${bokstav}`;
 }
 
-export function formatVeg({ adressekode, adressenavn }: Veg): string {
-  return `${adressenavn} (${adressekode})`;
+export function formatVeg({ adressekode, adressenavn, ny }: Veg): string {
+  return `${adressenavn} (${adressekode}${ny ? ", ny veg" : ""})`;
 }
 
 export function formatVegadresse({ veg, husnummer }: VegadresseDraft): string {
