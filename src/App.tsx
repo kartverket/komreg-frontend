@@ -22,6 +22,14 @@ import { listReguleringer } from "./api/reguleringer";
 
 export type MapSearchParams = { lat?: number; lon?: number; zoom?: number };
 
+// Map position lives in the URL so a refresh keeps it. All three or none.
+function validateMapSearch(search: Record<string, unknown>): MapSearchParams {
+  const { lat, lon, zoom } = search;
+  if (lat == null || lon == null || zoom == null) return {};
+  const position = { lat: Number(lat), lon: Number(lon), zoom: Number(zoom) };
+  return Object.values(position).every(Number.isFinite) ? position : {};
+}
+
 // Every page but the map: the nav, then the content in a width-capped <main>.
 function Layout({ children }: { children: ReactNode }) {
   return (
@@ -32,6 +40,9 @@ function Layout({ children }: { children: ReactNode }) {
         </Link>
         <Link asChild>
           <RouterLink to="/kart">Kart</RouterLink>
+        </Link>
+        <Link asChild>
+          <RouterLink to="/kontroll">Kontroll etter kjøring</RouterLink>
         </Link>
         <Link asChild>
           <RouterLink to="/reguleringer">Reguleringer</RouterLink>
@@ -105,15 +116,15 @@ function createAppRouter(history: RouterHistory) {
     createRoute({
       getParentRoute: () => rootRoute,
       path: "/kart",
-      // Map position lives in the URL so a refresh keeps it. All three or none.
-      validateSearch: (search: Record<string, unknown>): MapSearchParams => {
-        const { lat, lon, zoom } = search;
-        if (lat == null || lon == null || zoom == null) return {};
-        const position = { lat: Number(lat), lon: Number(lon), zoom: Number(zoom) };
-        return Object.values(position).every(Number.isFinite) ? position : {};
-      },
+      validateSearch: validateMapSearch,
       // Its own chunk: OpenLayers is heavy, and the front page shouldn't wait for it.
       component: lazyRouteComponent(() => import("./pages/MapPage"), "MapPage"),
+    }),
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/kontroll",
+      validateSearch: validateMapSearch,
+      component: lazyRouteComponent(() => import("./pages/KontrollPage"), "KontrollPage"),
     }),
   ]);
   return createRouter({ routeTree, history });
