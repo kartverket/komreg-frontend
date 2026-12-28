@@ -4,6 +4,7 @@ import {
   adressekodeForSjekk,
   lagVegadressevalg,
   medNyeVegadresser,
+  nyAdressekodeFeil,
   tomtVegadressevalg,
   type EgetVegmal,
   type Vegadressevalg,
@@ -71,6 +72,16 @@ describe("lagVegadressevalg", () => {
     expect(lagtValg.veger.get("0301-1234")).toEqual({ type: "hel" });
     expect(medNyeVegadresser(lagret.map(utenNyeVegadresser), lagtValg)).toEqual(lagret);
   });
+
+  it("gjør en ny veg om til en ny adressekode, også når bare ett husnummer har den", () => {
+    const nyKode = { adressekode: 51_505, adressenavn: "Storgata", ny: true as const };
+    const lagret = [flyttet, { ...nesteAdresse, nyVeg: nyKode }];
+
+    const lagtValg = lagVegadressevalg(lagret);
+
+    expect(lagtValg.egneVeger.get("0301-1234-7")).toEqual({ type: "ny", kode: "51505" });
+    expect(medNyeVegadresser(lagret.map(utenNyeVegadresser), lagtValg)).toEqual(lagret);
+  });
 });
 
 describe("medNyeVegadresser", () => {
@@ -110,6 +121,30 @@ describe("medNyeVegadresser", () => {
     ]);
   });
 
+  it("gir adressene en ny veg med adressekoden som er tastet inn, med navnet til vegen", () => {
+    const nyeVeger = new Map<string, Vegmal>([["0301-1234", { type: "ny", kode: " 51505 " }]]);
+    expect(medNyeVegadresser([vegadresse], valg({ veger: nyeVeger }))[0]?.nyVeg).toEqual({
+      adressekode: 51_505,
+      adressenavn: "Storgata",
+      ny: true,
+    });
+  });
+
+  it("gir ingen veg før adressekoden til en ny veg er gyldig", () => {
+    for (const kode of ["", "abc", "0"]) {
+      const nyeVeger = new Map<string, Vegmal>([["0301-1234", { type: "ny", kode }]]);
+      expect(medNyeVegadresser([vegadresse], valg({ veger: nyeVeger }))[0]?.nyVeg).toBeUndefined();
+    }
+  });
+
+  it("lar ett husnummer få ny veg mens resten får en eksisterende", () => {
+    const annen = { ...vegadresse, husnummer: { nummer: 7, bokstav: "" } };
+    const egneVeger = new Map<string, EgetVegmal>([["0301-1234-7", { type: "ny", kode: "51505" }]]);
+    const [forste, andre] = medNyeVegadresser([vegadresse, annen], valg({ veger, egneVeger }));
+    expect(forste?.nyVeg).toEqual(kirkevegen);
+    expect(andre?.nyVeg?.ny).toBe(true);
+  });
+
   it("beholder dagens husnummer når feltet er tomt", () => {
     const husnumre = new Map([["0301-1234-5", ""]]);
     expect(medNyeVegadresser([vegadresse], valg({ veger, husnumre }))).toEqual([flyttet]);
@@ -126,9 +161,24 @@ describe("adressekodeForSjekk", () => {
   it("gir adressekoden som må hentes fra til kommune", () => {
     expect(adressekodeForSjekk({ type: "hel" }, 1234)).toBe(1234);
     expect(adressekodeForSjekk(kirkevegenValgt, 1234)).toBe(5678);
+    expect(adressekodeForSjekk({ type: "ny", kode: " 51505 " }, 1234)).toBe(51_505);
   });
 
-  it("gir ingenting før vegen er valgt", () => {
+  it("gir ingenting før vegen eller adressekoden er gyldig", () => {
     expect(adressekodeForSjekk({ type: "eksisterende" }, 1234)).toBeUndefined();
+    expect(adressekodeForSjekk({ type: "ny", kode: "abc" }, 1234)).toBeUndefined();
+  });
+});
+
+describe("nyAdressekodeFeil", () => {
+  it("gir ingen feil for tom eller ledig adressekode", () => {
+    expect(nyAdressekodeFeil("  ", undefined)).toBeNull();
+    expect(nyAdressekodeFeil("51505", [])).toBeNull();
+  });
+
+  it("avviser ugyldige adressekoder og koder som finnes i til kommune", () => {
+    expect(nyAdressekodeFeil("abc", undefined)).toMatch("mellom 1 og 99998");
+    const finnes = [{ adressekode: 51_505, husnummer: { nummer: 1, bokstav: "" } }];
+    expect(nyAdressekodeFeil("51505", finnes)).toMatch("finnes allerede");
   });
 });

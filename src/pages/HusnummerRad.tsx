@@ -7,7 +7,7 @@ import {
 } from "@/domain/vegadresse";
 import { IKKE_VALGT } from "@/domain/vegvalg";
 import type { Adressestatus, Vegvalgstate } from "@/hooks/useVegvalg";
-import { VegVelger } from "./VegVelger";
+import { VegMalVelger } from "./VegMalVelger";
 
 const STATUSTEKST: Record<Adressestatus, string> = {
   "ikke-valgt": "",
@@ -37,12 +37,14 @@ export function HusnummerRad({ gruppe: { nokkel, adresser }, vegvalg }: Props) {
       <Table.Cell>
         {egetMal ? (
           <div className="egen-veg">
-            <VegVelger
-              key={vegvalg.tilKommunenummer}
+            <VegMalVelger
+              id={nokkel}
+              beskrivelse={tekst}
+              typer={["eksisterende", "ny"]}
+              mal={egetMal}
               tilKommunenummer={vegvalg.tilKommunenummer}
-              label={`Veg i til kommune for ${tekst}`}
-              valgt={egetMal.veg}
-              onVelg={(veg) => vegvalg.settEgetMal(nokkel, { type: "eksisterende", veg })}
+              nyKodeFeil={vegvalg.nyKodeFeil}
+              onEndre={(mal) => mal.type !== "hel" && vegvalg.settEgetMal(nokkel, mal)}
             />
             <Button
               type="button"

@@ -3,9 +3,11 @@ import {
   finnVegMedSammeNavn,
   formatHusnummergruppe,
   formatNyVegadresse,
+  formatVeg,
   formatVegadresse,
   grupperPaHusnummer,
   grupperPaVeg,
+  gyldigAdressekode,
   lagVegadresseDrafts,
   nyeAdressekoder,
   type VegadresseDraft,
@@ -51,6 +53,23 @@ describe("formatVegadresse og formatNyVegadresse", () => {
     expect(formatNyVegadresse({ ...flyttet, nyttHusnummer: { nummer: 7, bokstav: "B" } })).toBe(
       "Kirkevegen 7B",
     );
+  });
+
+  it("markerer en ny veg", () => {
+    expect(formatVeg(storgata)).toBe("Storgata (1234)");
+    expect(formatVeg({ ...storgata, ny: true })).toBe("Storgata (1234, ny veg)");
+  });
+});
+
+describe("gyldigAdressekode", () => {
+  it("godtar heltall fra 1 til 99998", () => {
+    for (const kode of ["1", " 51505 ", "99998"]) expect(gyldigAdressekode(kode)).toBe(true);
+  });
+
+  it("avviser alt annet", () => {
+    for (const kode of ["", "0", "99999", "abc", "12a", "-5", "1.5"]) {
+      expect(gyldigAdressekode(kode)).toBe(false);
+    }
   });
 });
 

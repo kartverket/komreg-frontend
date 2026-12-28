@@ -10,6 +10,7 @@ import { finnKollisjoner } from "@/domain/vegadresseValidering";
 import {
   adressekodeForSjekk,
   medNyeVegadresser,
+  nyAdressekodeFeil,
   tomtVegadressevalg,
   vegmalFor,
   type EgetVegmal,
@@ -79,7 +80,7 @@ export function useVegvalg(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Målet for alle adressene på vegen. Gjelder også hele vegen.
+  // Målet for alle adressene på vegen. Gjelder også ny veg og hele vegen.
   function settMal(nokkel: string, mal: Vegmal, fraVeg: Veg) {
     const { tilKommunenummer } = vegvalg;
     oppdater(tilKommunenummer, (forrige) => ({
@@ -142,6 +143,11 @@ export function useVegvalg(
     return "ledig";
   }
 
+  // Feilmelding for adressekoden til en ny veg, eller null når den er tom eller ledig.
+  function nyKodeFeil(kode: string): string | null {
+    return nyAdressekodeFeil(kode, vegvalg.eksisterende.get(Number(kode.trim())));
+  }
+
   return {
     vegadresser,
     grupper: grupperPaVeg(vegadresser),
@@ -150,6 +156,7 @@ export function useVegvalg(
     egetMal: (nokkel: string) => vegvalg.egneVeger.get(nokkel),
     husnummer: (nokkel: string) => vegvalg.husnumre.get(nokkel) ?? "",
     status,
+    nyKodeFeil,
     settMal,
     settEgetMal,
     endreHusnummer,

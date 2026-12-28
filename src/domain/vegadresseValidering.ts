@@ -2,6 +2,7 @@ import {
   formatNyVegadresse,
   formatHusnummer,
   formatVegadresse,
+  gyldigAdressekode,
   vegadresseNokkel,
   type EksisterendeVegadresse,
   type Husnummer,
@@ -49,6 +50,17 @@ function forsteKollisjon(
   return vegadresser.find((adresse) => kollisjoner.has(vegadresseNokkel(adresse)));
 }
 
+// En ny adressekode opprettes av én `create`, som avledes fra én veg i fra kommune.
+function forsteDelteNyeKode(vegadresser: VegadresseDraft[]): VegadresseDraft | undefined {
+  const avledetFra = new Map<number, number>();
+  return vegadresser.find(({ veg, nyVeg }) => {
+    if (!nyVeg?.ny) return false;
+    const forrige = avledetFra.get(nyVeg.adressekode);
+    avledetFra.set(nyVeg.adressekode, forrige ?? veg.adressekode);
+    return forrige !== undefined && forrige !== veg.adressekode;
+  });
+}
+
 export function validerVegadresser(
   vegadresser: VegadresseDraft[],
   fraKommunenummer: string,
@@ -58,6 +70,17 @@ export function validerVegadresser(
   }
   const utenVeg = vegadresser.find((adresse) => !adresse.nyVeg);
   if (utenVeg) return `Velg veg i til kommune for ${formatVegadresse(utenVeg)}`;
+
+  const ugyldigKode = vegadresser.find(
+    ({ nyVeg }) => nyVeg?.ny && !gyldigAdressekode(String(nyVeg.adressekode)),
+  );
+  if (ugyldigKode) {
+    return `Ny adressekode for ${formatVegadresse(ugyldigKode)} må være et tall mellom 1 og 99998`;
+  }
+  const delt = forsteDelteNyeKode(vegadresser);
+  if (delt?.nyVeg) {
+    return `Adressekoden ${delt.nyVeg.adressekode} kan bare brukes til én ny veg`;
+  }
 
   const ugyldig = vegadresser.find(({ nyttHusnummer }) => {
     const nummer = nyttHusnummer?.nummer;
@@ -79,6 +102,12 @@ export function finnOpptattVegadresse(
   tilKommunenummer: string,
   eksisterende: EksisterendeVegadresse[],
 ): string | null {
+  const finnesFraFør = vegadresser.find(
+    ({ nyVeg }) => nyVeg?.ny && eksisterende.some((e) => e.adressekode === nyVeg.adressekode),
+  );
+  if (finnesFraFør?.nyVeg) {
+    return `Adressekoden ${finnesFraFør.nyVeg.adressekode} finnes allerede i ${tilKommunenummer}. Velg en ny adressekode.`;
+  }
   const opptatt = forsteKollisjon(vegadresser, eksisterende);
   if (!opptatt) return null;
   return `${formatVegadresse(opptatt)} får ${formatNyVegadresse(opptatt)}, som allerede finnes i ${tilKommunenummer}. Velg et annet husnummer.`;
