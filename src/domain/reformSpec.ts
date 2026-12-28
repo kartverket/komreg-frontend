@@ -2,10 +2,12 @@ import type { components } from "@/api/regulering-api";
 import {
   nyttMatrikkelnummer,
   type GrensejusteringDraft,
+  type MatrikkelenhetDraft,
   type OpprettReguleringRequest,
   type ReguleringDetail,
+  type TeigDraft,
 } from "./regulering";
-import type { Veg } from "./vegadresse";
+import type { Veg, VegadresseDraft } from "./vegadresse";
 
 // Typene er generert fra OpenAPI-dokumentet til regulering-api. Formatet er beskrevet i
 // komreg-backend/docs/reform-format.md.
@@ -28,15 +30,11 @@ function segmenter(key: PathSpec): Segment[] {
   return Array.isArray(key) ? key : [key];
 }
 
-// En grensejustering er én `adjust` av fra kommune. Kommunen står i ro, og flyttingene under den
-// har pivoter relativt til kommunen. Målene (`to`) er alltid fulle nøkler fra roten.
-// Bokstaven på et husnummer kan ikke uttrykkes i formatet, siden `addressNumber` bare er et tall.
-// Adresser med samme nummer og ulik bokstav flyttes derfor samlet.
-function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
-  const til = kommuneNokkel(grensejustering.tilKommunenummer);
-  const then: MoveOp[] = [];
+type Kommune = [string, string];
 
-  for (const enhet of grensejustering.matrikkelenheter) {
+function tilMatrikkelMoves(matrikkelenheter: MatrikkelenhetDraft[], til: Kommune): MoveOp[] {
+  const then: MoveOp[] = [];
+  for (const enhet of matrikkelenheter) {
     const nytt = nyttMatrikkelnummer(enhet);
     const hel = enhet.bruksnummer === null || nytt.bruksnummer === null;
     then.push(
@@ -56,13 +54,25 @@ function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
     );
   }
 
-  for (const teig of grensejustering.teiger) {
-    then.push({ op: "move", kind: "parcel", key: teig.teigId, to: [...til, teig.teigId] });
-  }
+  return then;
+}
 
+function tilTeigMoves(teiger: TeigDraft[], til: Kommune): MoveOp[] {
+  return teiger.map((teig): MoveOp => ({
+    op: "move",
+    kind: "parcel",
+    key: teig.teigId,
+    to: [...til, teig.teigId],
+  }));
+}
+
+// Bokstaven på et husnummer kan ikke uttrykkes i formatet, siden `addressNumber` bare er et tall.
+// Adresser med samme nummer og ulik bokstav flyttes derfor samlet.
+function tilVegadresseMoves(vegadresser: VegadresseDraft[], til: Kommune): MoveOp[] {
+  const then: MoveOp[] = [];
   const flyttedeVeger = new Set<number>();
   const flyttedeHusnumre = new Map<string, string>();
-  for (const { veg, husnummer, nyVeg, nyttHusnummer, heleVegen } of grensejustering.vegadresser) {
+  for (const { veg, husnummer, nyVeg, nyttHusnummer, heleVegen } of vegadresser) {
     if (heleVegen) {
       // Hver adresse på vegen gir en egen draft, men vegen skal bare flyttes én gang.
       if (flyttedeVeger.has(veg.adressekode)) continue;
@@ -85,13 +95,23 @@ function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
     else throw new Error("Adresser med samme husnummer må flyttes samlet, uavhengig av bokstav");
     then.push({ op: "move", kind: "addressNumber", key, to });
   }
+  return then;
+}
 
+// En grensejustering er én `adjust` av fra kommune. Kommunen står i ro, og flyttingene under den
+// har pivoter relativt til kommunen. Målene (`to`) er alltid fulle nøkler fra roten.
+function tilAdjust(grensejustering: GrensejusteringDraft): AdjustOp {
+  const til = kommuneNokkel(grensejustering.tilKommunenummer);
   return {
     op: "adjust",
     kind: "municipality",
     key: kommuneNokkel(grensejustering.fraKommunenummer),
     // eslint-disable-next-line unicorn/no-thenable -- `then` er feltnavnet i reform-formatet.
-    then,
+    then: [
+      ...tilMatrikkelMoves(grensejustering.matrikkelenheter, til),
+      ...tilTeigMoves(grensejustering.teiger, til),
+      ...tilVegadresseMoves(grensejustering.vegadresser, til),
+    ],
   };
 }
 
@@ -100,7 +120,11 @@ export function tilReformSpec({
   dato,
   grensejusteringer,
 }: OpprettReguleringRequest): ReformSpec {
-  return { navn, ikrafttredelse: dato, operasjoner: grensejusteringer.map(tilAdjust) };
+  return {
+    navn,
+    ikrafttredelse: dato,
+    operasjoner: grensejusteringer.map(tilAdjust),
+  };
 }
 
 const STOTTEDE_KINDS: Kind[] = [

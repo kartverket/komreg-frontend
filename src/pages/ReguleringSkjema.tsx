@@ -22,7 +22,8 @@ import {
   type ReguleringSummary,
   type Startverdier,
 } from "@/domain/regulering";
-import { finnOpptattVegadresse, nyeAdressekoder } from "@/domain/vegadresse";
+import { nyeAdressekoder } from "@/domain/vegadresse";
+import { finnOpptattVegadresse } from "@/domain/vegadresseValidering";
 import { useVegvalg } from "@/hooks/useVegvalg";
 import { finnEksisterendeVegadresser } from "@/utils/AdresseUtils";
 import { finnEksisterendeMatrikkelnumre } from "@/utils/TeigUtils";
